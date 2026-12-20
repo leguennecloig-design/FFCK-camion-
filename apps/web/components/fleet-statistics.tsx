@@ -1,9 +1,11 @@
 "use client"
 
 import Image from "next/image"
+import * as React from "react"
 
 import { cn } from "@workspace/ui/lib/utils"
 
+import { Select } from "@/components/form-fields"
 import { TeamSwatch } from "@/components/team-swatch"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
@@ -201,6 +203,7 @@ function Ranking({ items }: { items: Ranked[] }) {
 export function FleetStatistics() {
   const { trucks } = useTrucks()
   const today = useToday()
+  const [ranking, setRanking] = React.useState("camion")
   if (!today) return null
 
   const months = lastTwelveMonths(today)
@@ -266,20 +269,21 @@ export function FleetStatistics() {
         </div>
         <MonthlyChart months={monthTotals} />
       </section>
-      <div className="mt-10 grid gap-x-14 gap-y-10 border-t pt-8 lg:grid-cols-2">
-        <section>
-          <h2 className="text-lg font-bold tracking-tight">
-            Camions les plus utilisés
-          </h2>
-          <Ranking items={truckRanking} />
-        </section>
-        <section>
-          <h2 className="text-lg font-bold tracking-tight">
-            Kilomètres par équipe
-          </h2>
-          <Ranking items={teamRanking} />
-        </section>
-      </div>
+      <section className="mt-10 border-t pt-8">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <h2 className="text-lg font-bold tracking-tight">Classement</h2>
+          <Select
+            aria-label="Classer par"
+            className="w-48"
+            value={ranking}
+            onChange={(event) => setRanking(event.target.value)}
+          >
+            <option value="camion">Par camion</option>
+            <option value="equipe">Par équipe</option>
+          </Select>
+        </div>
+        <Ranking items={ranking === "camion" ? truckRanking : teamRanking} />
+      </section>
     </>
   )
 }

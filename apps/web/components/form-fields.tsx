@@ -1,8 +1,11 @@
+import { ChevronDown } from "lucide-react"
 import * as React from "react"
 
 import { Input } from "@workspace/ui/components/input"
 import { Label } from "@workspace/ui/components/label"
 import { cn } from "@workspace/ui/lib/utils"
+
+import { sites, type Site } from "@/lib/trucks"
 
 const controlClass =
   "w-full rounded-lg border border-input bg-background px-2.5 text-base outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive disabled:opacity-50 md:text-sm"
@@ -11,7 +14,21 @@ export function Select({
   className,
   ...props
 }: React.ComponentProps<"select">) {
-  return <select className={cn(controlClass, "h-10", className)} {...props} />
+  return (
+    <span className={cn("relative block", className)}>
+      <select
+        className={cn(
+          controlClass,
+          "h-10 cursor-pointer appearance-none truncate pr-9"
+        )}
+        {...props}
+      />
+      <ChevronDown
+        aria-hidden
+        className="pointer-events-none absolute top-3 right-2.5 size-4 text-muted-foreground"
+      />
+    </span>
+  )
 }
 
 export function Textarea({
@@ -79,5 +96,27 @@ export function InputField({
     <FormField name={name} label={label} error={error}>
       {(control) => <Input className="h-10" {...control} {...props} />}
     </FormField>
+  )
+}
+
+export function SiteFilter({
+  value,
+  onChange,
+}: {
+  value: Site | null
+  onChange: (site: Site | null) => void
+}) {
+  return (
+    <Select
+      aria-label="Filtrer par site"
+      className="w-48"
+      value={value ?? ""}
+      onChange={(event) => onChange((event.target.value as Site) || null)}
+    >
+      <option value="">Tous les sites</option>
+      {sites.map((site) => (
+        <option key={site}>{site}</option>
+      ))}
+    </Select>
   )
 }

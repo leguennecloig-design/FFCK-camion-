@@ -1,9 +1,10 @@
+import { MapPin } from "lucide-react"
 import Link from "next/link"
 
 import { LicensePlate } from "@/components/license-plate"
 import { TruckStatusBadge } from "@/components/status-badge"
 import { TruckStage } from "@/components/truck-stage"
-import { formatDate, formatKm } from "@/lib/format"
+import { formatKm } from "@/lib/format"
 import { truckModels, type Truck } from "@/lib/trucks"
 
 export function TruckCard({ truck }: { truck: Truck }) {
@@ -26,7 +27,6 @@ export function TruckCard({ truck }: { truck: Truck }) {
             </h2>
             <p className="truncate text-sm text-muted-foreground">
               {truckModels[truck.model].label}
-              {truck.seats !== null && `, ${truck.seats} places`}
             </p>
           </div>
           <TruckStatusBadge status={truck.status} />
@@ -40,18 +40,14 @@ export function TruckCard({ truck }: { truck: Truck }) {
             </span>
           </p>
         </div>
-        <div className="mt-4 border-t pt-3.5 text-sm">
-          <p className="truncate font-semibold">
+        <p className="mt-4 flex items-center gap-1.5 text-sm text-muted-foreground">
+          <MapPin aria-hidden className="size-4 shrink-0" />
+          <span className="truncate">
             {current
-              ? `${current.action} à ${current.place}`
+              ? `${current.place}, ${current.driver}`
               : (truck.position ?? "Position pas encore connue")}
-          </p>
-          <p className="mt-0.5 truncate text-muted-foreground">
-            {current
-              ? `${current.driver}, retour le ${formatDate(current.to)}`
-              : "Dernière position"}
-          </p>
-        </div>
+          </span>
+        </p>
       </div>
     </Link>
   )

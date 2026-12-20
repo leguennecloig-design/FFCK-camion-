@@ -16,6 +16,7 @@ import {
   DialogTrigger,
 } from "@workspace/ui/components/dialog"
 
+import { Disclosure } from "@/components/disclosure"
 import { FormField, InputField, Select } from "@/components/form-fields"
 import { useTrucks } from "@/components/trucks-provider"
 import {
@@ -120,7 +121,12 @@ function TruckForm({
     setErrors(next)
     const firstInvalid = Object.keys(next)[0]
     if (firstInvalid || !plate) {
-      form.querySelector<HTMLInputElement>(`[name=${firstInvalid}]`)?.focus()
+      const input = form.querySelector<HTMLInputElement>(
+        `[name=${firstInvalid}]`
+      )
+      const section = input?.closest("details")
+      if (section) section.open = true
+      input?.focus()
       return
     }
 
@@ -181,66 +187,65 @@ function TruckForm({
             </Select>
           )}
         </FormField>
-        <InputField
-          name="seats"
-          defaultValue={truck?.seats ?? undefined}
-          label="Nombre de places"
-          inputMode="numeric"
-          autoComplete="off"
-          error={errors.seats}
-          onChange={() => clearError("seats")}
-        />
-        <InputField
-          name="referent"
-          defaultValue={truck?.referent ?? undefined}
-          label="Référent"
-          autoComplete="off"
-        />
-        <InputField
-          name="tollBadge"
-          defaultValue={truck?.tollBadge ?? undefined}
-          label="Badge télépéage"
-          autoComplete="off"
-        />
       </div>
-      <h3 className="border-t pt-5 font-bold tracking-tight">
-        Échéances (facultatif)
-      </h3>
-      <div className="grid gap-5 sm:grid-cols-2">
-        <InputField
-          name="inspectionDue"
-          defaultValue={truck?.inspectionDue ?? undefined}
-          label="Prochain contrôle technique"
-          type="date"
-        />
-        <InputField
-          name="pollutionDue"
-          defaultValue={truck?.pollutionDue ?? undefined}
-          label="Prochain contrôle antipollution"
-          type="date"
-        />
-        <InputField
-          name="nextServiceKm"
-          defaultValue={truck?.nextServiceKm ?? undefined}
-          label="Prochaine révision (km)"
-          inputMode="numeric"
-          autoComplete="off"
-          error={errors.nextServiceKm}
-          onChange={() => clearError("nextServiceKm")}
-        />
-        <InputField
-          name="nextServiceDate"
-          defaultValue={truck?.nextServiceDate ?? undefined}
-          label="Prochaine révision (date)"
-          type="date"
-        />
-        <InputField
-          name="insuranceDue"
-          defaultValue={truck?.insuranceDue ?? undefined}
-          label="Fin d’assurance"
-          type="date"
-        />
-      </div>
+      <Disclosure label="Plus d’options" className="-my-2">
+        <div className="grid gap-5 py-3 sm:grid-cols-2">
+          <InputField
+            name="seats"
+            defaultValue={truck?.seats ?? undefined}
+            label="Nombre de places"
+            inputMode="numeric"
+            autoComplete="off"
+            error={errors.seats}
+            onChange={() => clearError("seats")}
+          />
+          <InputField
+            name="referent"
+            defaultValue={truck?.referent ?? undefined}
+            label="Référent"
+            autoComplete="off"
+          />
+          <InputField
+            name="tollBadge"
+            defaultValue={truck?.tollBadge ?? undefined}
+            label="Badge télépéage"
+            autoComplete="off"
+          />
+          <InputField
+            name="inspectionDue"
+            defaultValue={truck?.inspectionDue ?? undefined}
+            label="Prochain contrôle technique"
+            type="date"
+          />
+          <InputField
+            name="pollutionDue"
+            defaultValue={truck?.pollutionDue ?? undefined}
+            label="Prochain contrôle antipollution"
+            type="date"
+          />
+          <InputField
+            name="nextServiceKm"
+            defaultValue={truck?.nextServiceKm ?? undefined}
+            label="Prochaine révision (km)"
+            inputMode="numeric"
+            autoComplete="off"
+            error={errors.nextServiceKm}
+            onChange={() => clearError("nextServiceKm")}
+          />
+          <InputField
+            name="nextServiceDate"
+            defaultValue={truck?.nextServiceDate ?? undefined}
+            label="Prochaine révision (date)"
+            type="date"
+          />
+          <InputField
+            name="insuranceDue"
+            defaultValue={truck?.insuranceDue ?? undefined}
+            label="Fin d’assurance"
+            type="date"
+          />
+        </div>
+      </Disclosure>
       <DialogFooter className="-mx-6 -mb-6 px-6">
         <DialogClose
           render={<Button variant="outline" className="h-10 px-4" />}

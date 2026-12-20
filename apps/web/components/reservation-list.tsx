@@ -1,6 +1,5 @@
 "use client"
 
-import Image from "next/image"
 import * as React from "react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -18,6 +17,7 @@ import { Label } from "@workspace/ui/components/label"
 import { Tabs, TabsContent } from "@workspace/ui/components/tabs"
 
 import { AppTabsList, AppTabsTrigger } from "@/components/app-tabs"
+import { DisclosureRow } from "@/components/disclosure"
 import { FormField, Select, Textarea } from "@/components/form-fields"
 import { useReservations } from "@/components/reservations-provider"
 import { TeamLabel } from "@/components/team-swatch"
@@ -31,53 +31,44 @@ import {
   type Booking,
   type Reservation,
 } from "@/lib/reservations"
-import { truckModels, type Truck } from "@/lib/trucks"
+import { truckModels } from "@/lib/trucks"
 
-function ReservationSummary({
+function ReservationRow({
   reservation,
-  truck,
+  aside,
   children,
 }: {
   reservation: Reservation
-  truck?: Truck
-  children?: React.ReactNode
+  aside?: string
+  children: React.ReactNode
 }) {
   return (
-    <div className="flex min-w-0 gap-5">
-      <div className="hidden w-32 shrink-0 self-start rounded-lg bg-stage px-2 pt-3 pb-2 sm:block">
-        {truck ? (
-          <Image
-            src={truckModels[truck.model].image}
-            alt=""
-            width={1418}
-            height={631}
-            sizes="128px"
-            className="h-auto w-full"
-          />
-        ) : (
-          <p className="py-2 text-center text-[0.8125rem] leading-snug text-muted-foreground">
-            Pas de camion choisi
-          </p>
-        )}
-      </div>
-      <div className="min-w-0">
-        <h2 className="text-lg leading-snug font-bold tracking-tight">
-          {reservation.action} à {reservation.place}
-        </h2>
-        <p className="mt-0.5 text-[0.9375rem] font-medium">
-          {formatPeriod(reservation.from, reservation.to)}
-        </p>
-        <p className="mt-1.5 text-sm text-muted-foreground">
-          {reservation.requester}, {reservation.club}
-          <br />
-          Demandé le {formatDate(reservation.requestedOn)}
-        </p>
-        <p className="mt-1.5 text-sm">
+    <DisclosureRow
+      group="reservations"
+      title={`${reservation.action} à ${reservation.place}`}
+      detail={`${formatPeriod(reservation.from, reservation.to)}, ${reservation.requester}`}
+      aside={
+        aside && (
+          <span className="hidden text-sm font-medium sm:block">{aside}</span>
+        )
+      }
+    >
+      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8">
+        <div className="text-sm">
           <TeamLabel team={reservation.team} />
-        </p>
+          <p className="mt-2 text-muted-foreground">
+            {reservation.club}, demandé le {formatDate(reservation.requestedOn)}
+          </p>
+          {reservation.refusalReason && (
+            <p className="mt-2">
+              <span className="font-semibold">Motif :</span>{" "}
+              {reservation.refusalReason}
+            </p>
+          )}
+        </div>
         {children}
       </div>
-    </div>
+    </DisclosureRow>
   )
 }
 
@@ -209,8 +200,10 @@ function PendingReservation({
   const who = `${reservation.requester}, ${reservation.action.toLowerCase()} à ${reservation.place}`
 
   return (
-    <li className="grid gap-5 rounded-xl border p-5 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8">
-      <ReservationSummary reservation={reservation} truck={truck} />
+    <ReservationRow
+      reservation={reservation}
+      aside={truck?.name ?? "À attribuer"}
+    >
       <div>
         <Label htmlFor={id}>Camion attribué</Label>
         <Select
@@ -280,7 +273,7 @@ function PendingReservation({
           </Button>
         </div>
       </div>
-    </li>
+    </ReservationRow>
   )
 }
 
@@ -299,25 +292,15 @@ function HandledReservation({
   )
 
   return (
-    <li className="flex flex-wrap items-start justify-between gap-5 rounded-xl border p-5">
-      <ReservationSummary reservation={reservation} truck={truck}>
-        {reservation.refusalReason ? (
-          <p className="mt-2 text-[0.9375rem]">
-            <span className="font-semibold">Motif :</span>{" "}
-            {reservation.refusalReason}
-          </p>
-        ) : (
-          truck && (
-            <p className="mt-2 text-[0.9375rem] font-semibold">
-              {truck.name}
-              {trailer && `, ${trailer.name.toLowerCase()}`}
-            </p>
-          )
-        )}
-      </ReservationSummary>
+    <ReservationRow
+      reservation={reservation}
+      aside={[truck?.name, trailer?.name.toLowerCase()]
+        .filter(Boolean)
+        .join(", ")}
+    >
       <Button
         variant="outline"
-        className="h-10 px-4"
+        className="h-10 px-4 lg:justify-self-end"
         onClick={() => {
           reopen(reservation.id)
           onDone("Demande remise en attente.")
@@ -325,7 +308,7 @@ function HandledReservation({
       >
         Remettre en attente
       </Button>
-    </li>
+    </ReservationRow>
   )
 }
 
@@ -380,7 +363,7 @@ export function ReservationList() {
             {items.length === 0 ? (
               <p className="py-10 text-muted-foreground">{empty}</p>
             ) : (
-              <ul className="grid gap-4">
+              <ul>
                 {items.map((item) => (
                   <Item key={item.id} reservation={item} onDone={setMessage} />
                 ))}

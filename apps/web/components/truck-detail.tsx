@@ -4,31 +4,24 @@ import { ChevronLeft, Plus, Wrench } from "lucide-react"
 import Link from "next/link"
 
 import { Button } from "@workspace/ui/components/button"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@workspace/ui/components/table"
 import { Tabs, TabsContent } from "@workspace/ui/components/tabs"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { AppTabsList, AppTabsTrigger } from "@/components/app-tabs"
+import { Disclosure, DisclosureRow, ShortList } from "@/components/disclosure"
 import { FormDialog } from "@/components/form-dialog"
 import { Select } from "@/components/form-fields"
 import { LicensePlate } from "@/components/license-plate"
 import { PageTitle } from "@/components/page-title"
 import { QrCodeDialog } from "@/components/qr-code-dialog"
 import { ToneBadge, TruckStatusBadge } from "@/components/status-badge"
+import { TeamLabel } from "@/components/team-swatch"
 import { EditTruckDialog } from "@/components/truck-form-dialog"
 import { TruckStage } from "@/components/truck-stage"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
 import { checkDate, checkServiceKm, type Due } from "@/lib/alerts"
 import { formatDate, formatKm, formatPeriod } from "@/lib/format"
-import { teams } from "@/lib/teams"
 import {
   issueStatuses,
   truckModels,
@@ -121,6 +114,12 @@ function ServiceFact({ truck }: { truck: Truck }) {
 }
 
 function Summary({ truck }: { truck: Truck }) {
+  const today = useToday()
+  // Une échéance proche ne doit pas rester cachée dans « Plus d'infos ».
+  const pollutionAlert = today && checkDate(today, truck.pollutionDue)
+  const pollution = (
+    <DueFact label="Contrôle antipollution" date={truck.pollutionDue} />
+  )
   const current = truck.trips.find((trip) => trip.endKm === null)
 
   return (
@@ -158,14 +157,19 @@ function Summary({ truck }: { truck: Truck }) {
           </Fact>
           <ServiceFact truck={truck} />
           <DueFact label="Contrôle technique" date={truck.inspectionDue} />
-          <DueFact label="Contrôle antipollution" date={truck.pollutionDue} />
           <DueFact label="Assurance" date={truck.insuranceDue} />
-          <Fact label="Référent">{truck.referent ?? "À renseigner"}</Fact>
-          <Fact label="Places">{truck.seats ?? "À renseigner"}</Fact>
-          <Fact label="Badge télépéage">
-            {truck.tollBadge ?? "À renseigner"}
-          </Fact>
+          {pollutionAlert && pollution}
         </dl>
+        <Disclosure label="Plus d’infos" className="-mt-2">
+          <dl className="grid grid-cols-2 gap-x-6 gap-y-5 pt-2">
+            {!pollutionAlert && pollution}
+            <Fact label="Référent">{truck.referent ?? "À renseigner"}</Fact>
+            <Fact label="Places">{truck.seats ?? "À renseigner"}</Fact>
+            <Fact label="Badge télépéage">
+              {truck.tollBadge ?? "À renseigner"}
+            </Fact>
+          </dl>
+        </Disclosure>
       </div>
     </section>
   )
@@ -176,54 +180,50 @@ function Logbook({ truck }: { truck: Truck }) {
     return <Empty>Aucun trajet pour l’instant.</Empty>
 
   return (
-    <Table className="text-[0.9375rem] [&_td]:py-3.5 [&_td:first-child]:pl-0 [&_th:first-child]:pl-0">
-      <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          <TableHead>Dates</TableHead>
-          <TableHead>Conducteur</TableHead>
-          <TableHead>Action</TableHead>
-          <TableHead>Départ</TableHead>
-          <TableHead>Retour</TableHead>
-          <TableHead className="text-right">Distance</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {truck.trips.map((trip) => (
-          <TableRow key={`${trip.from}-${trip.driver}`}>
-            <TableCell>{formatPeriod(trip.from, trip.to)}</TableCell>
-            <TableCell className="font-semibold">{trip.driver}</TableCell>
-            <TableCell>
-              {trip.action}
-              <span className="block text-sm text-muted-foreground">
-                {trip.place}, {teams[trip.team].label}
+    <ShortList limit={5}>
+      {truck.trips.map((trip) => (
+        <DisclosureRow
+          key={`${trip.from}-${trip.driver}`}
+          group="carnet"
+          title={`${trip.action} à ${trip.place}`}
+          detail={`${formatPeriod(trip.from, trip.to)}, ${trip.driver}`}
+          aside={
+            trip.endKm === null ? (
+              <ToneBadge tone="blue">En cours</ToneBadge>
+            ) : (
+              <span className="font-semibold whitespace-nowrap tabular-nums">
+                {formatKm(trip.endKm - trip.startKm)} km
               </span>
-            </TableCell>
-            <TableCell className="tabular-nums">
-              {formatKm(trip.startKm)} km
-              <span className="block text-sm text-muted-foreground">
-                {trip.startPlace}, {trip.startTime}
-              </span>
-            </TableCell>
-            <TableCell className="tabular-nums">
-              {trip.endKm === null ? (
-                <ToneBadge tone="blue">En cours</ToneBadge>
-              ) : (
-                <>
-                  {formatKm(trip.endKm)} km
-                  <span className="block text-sm text-muted-foreground">
-                    {trip.endPlace}, {trip.endTime}
-                  </span>
-                </>
-              )}
-            </TableCell>
-            <TableCell className="text-right font-semibold tabular-nums">
-              {trip.endKm !== null &&
-                `${formatKm(trip.endKm - trip.startKm)} km`}
-            </TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </Table>
+            )
+          }
+        >
+          <dl className="grid gap-5 sm:grid-cols-3">
+            <Fact label="Départ" note={<TripKm value={trip.startKm} />}>
+              {trip.startPlace}, {trip.startTime}
+            </Fact>
+            <Fact
+              label="Retour"
+              note={trip.endKm !== null && <TripKm value={trip.endKm} />}
+            >
+              {trip.endKm === null
+                ? `Prévu le ${formatDate(trip.to)}`
+                : `${trip.endPlace}, ${trip.endTime}`}
+            </Fact>
+            <Fact label="Équipe">
+              <TeamLabel team={trip.team} />
+            </Fact>
+          </dl>
+        </DisclosureRow>
+      ))}
+    </ShortList>
+  )
+}
+
+function TripKm({ value }: { value: number }) {
+  return (
+    <p className="mt-0.5 text-sm text-muted-foreground tabular-nums">
+      {formatKm(value)} km au compteur
+    </p>
   )
 }
 

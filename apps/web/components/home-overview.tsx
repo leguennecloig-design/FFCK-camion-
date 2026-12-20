@@ -6,8 +6,8 @@ import Link from "next/link"
 
 import { cn } from "@workspace/ui/lib/utils"
 
+import { ShortList } from "@/components/disclosure"
 import { useReservations } from "@/components/reservations-provider"
-import { TeamLabel } from "@/components/team-swatch"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
 import { getAlerts, type Alert } from "@/lib/alerts"
@@ -71,7 +71,9 @@ function Section({
         )}
       </div>
       {children.length > 0 ? (
-        <ul className="mt-2">{children}</ul>
+        <ShortList limit={3} className="mt-2">
+          {children}
+        </ShortList>
       ) : (
         <p className="py-6 text-muted-foreground">{empty}</p>
       )}
@@ -200,9 +202,6 @@ export function HomeOverview() {
                   <span className="block text-sm text-muted-foreground">
                     {formatPeriod(item.from, item.to)}, {item.requester}
                   </span>
-                  <span className="mt-1 block text-sm">
-                    <TeamLabel team={item.team} />
-                  </span>
                 </span>
               </Item>
             ))}
@@ -228,9 +227,6 @@ export function HomeOverview() {
                     {truck.name}, {trip.place}
                   </span>
                   <span className="block text-sm text-muted-foreground">
-                    {trip.driver}, {trip.action.toLowerCase()}
-                  </span>
-                  <span className="block text-sm">
                     {returnLabel(today, trip)}
                   </span>
                 </span>

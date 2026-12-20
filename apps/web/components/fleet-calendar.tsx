@@ -1,17 +1,26 @@
 "use client"
 
-import { ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { Disclosure } from "@/components/disclosure"
+import { Select, SiteFilter } from "@/components/form-fields"
 import { useReservations } from "@/components/reservations-provider"
 import { TeamLabel } from "@/components/team-swatch"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
-import { formatPeriod } from "@/lib/format"
+import {
+  calendarViews,
+  getPeriod,
+  shiftPeriod,
+  type CalendarView,
+  type Period,
+} from "@/lib/calendar"
+import { daysBetween, formatDate, formatPeriod } from "@/lib/format"
 import {
   getBookings,
   getDayLoad,
@@ -20,7 +29,7 @@ import {
   type DayLoad,
 } from "@/lib/reservations"
 import { teamNames, teams } from "@/lib/teams"
-import { sites, truckModels } from "@/lib/trucks"
+import type { Site } from "@/lib/trucks"
 
 const stripes =
   "repeating-linear-gradient(135deg, #f4b8b2 0 4px, #fde8e6 4px 9px)"
@@ -62,16 +71,6 @@ const kindLabels: Record<BookingKind, string> = {
   terminé: "Terminé",
 }
 
-const monthFormat = new Intl.DateTimeFormat("fr-FR", {
-  month: "long",
-  year: "numeric",
-  timeZone: "UTC",
-})
-const weekdayFormat = new Intl.DateTimeFormat("fr-FR", {
-  weekday: "narrow",
-  timeZone: "UTC",
-})
-
 /** Répartit les réservations qui se chevauchent sur plusieurs lignes. */
 function assignLanes(bookings: Booking[]) {
   const laneEnds: string[] = []
@@ -85,14 +84,136 @@ function assignLanes(bookings: Booking[]) {
     })
 }
 
-type Day = { date: string; number: number; weekday: string; weekend: boolean }
+/** Colonnes communes à toutes les lignes : une par jour. */
+function dayColumns(period: Period) {
+  return {
+    gridTemplateColumns: `repeat(${period.days.length}, minmax(0, 1fr))`,
+  }
+}
+
+const labelColumn =
+  "sticky left-0 z-10 w-28 shrink-0 border-r bg-background md:w-36"
+
+/** Repères derrière les barres : week-ends, débuts de mois et aujourd'hui. */
+function DayBands({
+  view,
+  period,
+  today,
+}: {
+  view: CalendarView
+  period: Period
+  today: string
+}) {
+  return (
+    <div
+      aria-hidden
+      className="absolute inset-0 grid"
+      style={dayColumns(period)}
+    >
+      {period.days.map((day, index) => {
+        const isToday = day.date === today
+        const weekend = day.weekend && view !== "annee"
+        const monthStart = day.number === 1 && index > 0
+        if (!isToday && !weekend && !monthStart) return null
+        return (
+          <div
+            key={day.date}
+            style={{ gridColumn: index + 1, gridRow: 1 }}
+            className={cn(
+              weekend && "bg-muted",
+              monthStart && "border-l",
+              isToday &&
+                (view === "annee" ? "bg-primary/50" : "bg-status-taken-soft")
+            )}
+          />
+        )
+      })}
+    </div>
+  )
+}
+
+function CalendarHeader({
+  view,
+  period,
+  today,
+  onOpenMonth,
+}: {
+  view: CalendarView
+  period: Period
+  today: string
+  onOpenMonth: (date: string) => void
+}) {
+  const long = view === "annee" || view === "trimestre"
+
+  return (
+    <div className="flex">
+      <div className={labelColumn} />
+      <div className="grid min-w-0 flex-1" style={dayColumns(period)}>
+        {long &&
+          period.months.map((month) => (
+            <button
+              key={month.date}
+              type="button"
+              onClick={() => onOpenMonth(month.date)}
+              title={`Ouvrir ${month.name}`}
+              style={{
+                gridColumn: `${month.index + 1} / span ${month.length}`,
+              }}
+              className={cn(
+                "h-10 min-w-0 cursor-pointer truncate px-1.5 text-left text-sm font-semibold outline-none first-letter:uppercase hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                month.index > 0 && "border-l",
+                month.date.slice(0, 7) === today.slice(0, 7) && "text-primary"
+              )}
+            >
+              {month.name}
+            </button>
+          ))}
+        {view === "trimestre" &&
+          period.days.map(
+            (day, index) =>
+              day.monday && (
+                <span
+                  key={day.date}
+                  style={{ gridColumn: `${index + 1} / span 3`, gridRow: 2 }}
+                  className="pb-1.5 text-xs text-muted-foreground tabular-nums"
+                >
+                  {day.number}
+                </span>
+              )
+          )}
+        {!long &&
+          period.days.map((day) => (
+            <div
+              key={day.date}
+              aria-current={day.date === today ? "date" : undefined}
+              className={cn(
+                "py-2 text-center text-[0.8125rem] tabular-nums",
+                day.weekend && "bg-muted",
+                day.date === today &&
+                  "bg-status-taken-soft font-bold text-primary"
+              )}
+            >
+              <span
+                aria-hidden
+                className={cn("block text-xs", view === "mois" && "uppercase")}
+              >
+                {day.weekday}
+              </span>
+              {day.number}
+            </div>
+          ))}
+      </div>
+    </div>
+  )
+}
 
 function CalendarRow({
   title,
   subtitle,
   href,
   compact,
-  days,
+  view,
+  period,
   bookings,
   today,
   selectedId,
@@ -102,20 +223,19 @@ function CalendarRow({
   subtitle?: string
   href?: string
   compact?: boolean
-  days: Day[]
+  view: CalendarView
+  period: Period
   bookings: Booking[]
   today: string
   selectedId: string | null
   onSelect: (id: string) => void
 }) {
-  const first = days[0]!.date
-  const last = days[days.length - 1]!.date
-
   return (
     <div className="flex border-t">
       <div
         className={cn(
-          "sticky left-0 z-10 flex w-28 shrink-0 flex-col justify-center border-r bg-background pr-3 md:w-36",
+          labelColumn,
+          "flex flex-col justify-center pr-3",
           compact ? "py-1.5 text-sm" : "py-3"
         )}
       >
@@ -135,34 +255,18 @@ function CalendarRow({
       </div>
       <div
         className={cn(
-          "relative grid flex-1 content-center gap-y-1",
+          "relative grid min-w-0 flex-1 content-center gap-y-1",
           compact ? "auto-rows-[1.75rem] py-1.5" : "auto-rows-[2.25rem] py-3"
         )}
-        style={{
-          gridTemplateColumns: `repeat(${days.length}, minmax(1.75rem, 1fr))`,
-        }}
+        style={dayColumns(period)}
       >
-        <div
-          aria-hidden
-          className="absolute inset-0 grid"
-          style={{ gridTemplateColumns: "inherit" }}
-        >
-          {days.map((day) => (
-            <div
-              key={day.date}
-              className={cn(
-                day.weekend && "bg-muted",
-                day.date === today && "bg-status-taken-soft"
-              )}
-            />
-          ))}
-        </div>
+        <DayBands view={view} period={period} today={today} />
         {assignLanes(bookings).map(({ booking, lane }) => {
-          const start = booking.from < first ? first : booking.from
-          const end = booking.to > last ? last : booking.to
-          const startDay = Number(start.slice(8))
-          const endDay = Number(end.slice(8))
+          const start = booking.from < period.from ? period.from : booking.from
+          const end = booking.to > period.to ? period.to : booking.to
+          const length = daysBetween(start, end) + 1
           const look = bookingStyle(booking)
+          const labelled = length >= calendarViews[view].labelFrom
 
           return (
             <button
@@ -171,19 +275,24 @@ function CalendarRow({
               onClick={() => onSelect(booking.id)}
               aria-pressed={booking.id === selectedId}
               aria-label={`${title}, ${booking.title}, ${formatPeriod(booking.from, booking.to)}, ${kindLabels[booking.kind]}`}
+              title={`${booking.title}, ${formatPeriod(booking.from, booking.to)}`}
               style={{
-                gridColumn: `${startDay} / ${endDay + 1}`,
+                gridColumn: `${daysBetween(period.from, start) + 1} / span ${length}`,
                 gridRow: lane + 1,
                 ...look.style,
               }}
               className={cn(
-                "relative mx-px min-w-0 cursor-pointer truncate border px-1.5 text-left text-[0.8125rem] font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:ring-2 aria-pressed:ring-foreground",
-                booking.from >= first && "rounded-l-md",
-                booking.to <= last && "rounded-r-md",
+                "relative cursor-pointer truncate border text-left text-[0.8125rem] font-semibold outline-none focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:z-10 aria-pressed:ring-2 aria-pressed:ring-foreground",
+                labelled && "px-1.5",
+                view === "annee" ? "min-w-2" : "mx-px min-w-0",
+                booking.from >= period.from &&
+                  (view === "annee" ? "rounded-l-sm" : "rounded-l-md"),
+                booking.to <= period.to &&
+                  (view === "annee" ? "rounded-r-sm" : "rounded-r-md"),
                 look.className
               )}
             >
-              {endDay > startDay && booking.place}
+              {labelled && (view === "semaine" ? booking.title : booking.place)}
             </button>
           )
         })}
@@ -192,45 +301,57 @@ function CalendarRow({
   )
 }
 
-function GroupTitle({ children }: { children: React.ReactNode }) {
-  return (
-    <div className="border-t bg-stage py-1.5">
-      <h3 className="sticky left-0 w-fit px-2 text-sm font-bold">{children}</h3>
-    </div>
-  )
-}
-
 /** Camions libres chaque jour, en rouge s'il y a plus de demandes que de camions. */
-function DayLoadRow({ loads, today }: { loads: DayLoad[]; today: string }) {
+function DayLoadRow({
+  loads,
+  view,
+  period,
+  today,
+}: {
+  loads: DayLoad[]
+  view: CalendarView
+  period: Period
+  today: string
+}) {
+  // Sur un trimestre ou une année, les chiffres ne tiennent pas : on ne garde que les manques.
+  const numbers = view === "mois" || view === "semaine"
+
   return (
     <div className="flex border-t">
-      <p className="sticky left-0 z-10 flex w-28 shrink-0 items-center border-r bg-background py-2 pr-2 text-sm font-semibold md:w-36">
-        Camions libres
-      </p>
-      <div
-        className="grid flex-1"
-        style={{
-          gridTemplateColumns: `repeat(${loads.length}, minmax(1.75rem, 1fr))`,
-        }}
+      <p
+        className={cn(
+          labelColumn,
+          "flex min-h-10 items-center py-2 pr-2 text-sm font-semibold"
+        )}
       >
-        {loads.map(({ date, free, pending, overloaded }) => {
+        {numbers ? "Camions libres" : "Manque de camions"}
+      </p>
+      <div className="relative grid min-w-0 flex-1" style={dayColumns(period)}>
+        {!numbers && <DayBands view={view} period={period} today={today} />}
+        {loads.map(({ date, free, pending, overloaded }, index) => {
           const alert = overloaded && date >= today
+          if (!numbers && !alert) return null
           return (
             <span
               key={date}
               title={
                 alert
-                  ? `${pending} demandes en attente pour ${free} camion${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""}`
+                  ? `${formatDate(date)} : ${pending} demande${pending > 1 ? "s" : ""} en attente pour ${free} camion${free > 1 ? "s" : ""} libre${free > 1 ? "s" : ""}`
                   : undefined
               }
+              style={{ gridColumn: index + 1, gridRow: 1 }}
               className={cn(
-                "flex items-center justify-center text-sm font-semibold tabular-nums",
+                "relative flex items-center justify-center text-sm font-semibold tabular-nums",
                 date < today && "text-muted-foreground",
                 alert && "bg-status-alert text-white"
               )}
             >
-              {free}
-              {alert && <span className="sr-only">, pas assez de camions</span>}
+              {numbers && free}
+              {alert && (
+                <span className="sr-only">
+                  {numbers ? ", " : `${formatDate(date)}, `}pas assez de camions
+                </span>
+              )}
             </span>
           )
         })}
@@ -251,77 +372,79 @@ function Legend() {
   ] as const
 
   return (
-    <ul className="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm">
-      {teamNames.map((team) => (
-        <li key={team}>
-          <TeamLabel team={team} />
-        </li>
-      ))}
-      {states.map(({ label, ...state }) => {
-        const look = bookingStyle(state)
-        return (
-          <li key={label} className="flex items-center gap-2">
-            <span
-              aria-hidden
-              className={cn("h-3.5 w-5 rounded-[4px] border", look.className)}
-              style={look.style}
-            />
-            {label}
+    <Disclosure label="Légende des couleurs" className="mt-2">
+      <ul className="flex flex-wrap gap-x-5 gap-y-2 pb-2 text-sm">
+        {teamNames.map((team) => (
+          <li key={team}>
+            <TeamLabel team={team} />
           </li>
-        )
-      })}
-      <li className="flex items-center gap-2">
-        <span
-          aria-hidden
-          className="flex h-4 w-5 items-center justify-center rounded-[4px] bg-status-alert text-xs font-semibold text-white"
-        >
-          0
-        </span>
-        Plus de demandes que de camions
-      </li>
-    </ul>
+        ))}
+        {states.map(({ label, ...state }) => {
+          const look = bookingStyle(state)
+          return (
+            <li key={label} className="flex items-center gap-2">
+              <span
+                aria-hidden
+                className={cn("h-3.5 w-5 rounded-[4px] border", look.className)}
+                style={look.style}
+              />
+              {label}
+            </li>
+          )
+        })}
+        <li className="flex items-center gap-2">
+          <span
+            aria-hidden
+            className="flex h-4 w-5 items-center justify-center rounded-[4px] bg-status-alert text-xs font-semibold text-white"
+          >
+            0
+          </span>
+          Plus de demandes que de camions
+        </li>
+      </ul>
+    </Disclosure>
   )
 }
 
-function MonthCalendar({ today }: { today: string }) {
+function Planning({ today }: { today: string }) {
   const { trucks, trailers } = useTrucks()
   const { reservations } = useReservations()
-  const [month, setMonth] = React.useState(today.slice(0, 7))
+  const [view, setView] = React.useState<CalendarView>("mois")
+  // N'importe quel jour de la période affichée.
+  const [anchor, setAnchor] = React.useState(today)
   const [selectedId, setSelectedId] = React.useState<string | null>(null)
+  const [site, setSite] = React.useState<Site | null>(null)
+  const [showTrailers, setShowTrailers] = React.useState(false)
+  const inSite = (item: { site: Site }) => !site || item.site === site
 
-  const year = Number(month.slice(0, 4))
-  const monthIndex = Number(month.slice(5)) - 1
-  const dayCount = new Date(Date.UTC(year, monthIndex + 1, 0)).getUTCDate()
-  const days = Array.from({ length: dayCount }, (_, index): Day => {
-    const date = new Date(Date.UTC(year, monthIndex, index + 1))
-    return {
-      date: date.toISOString().slice(0, 10),
-      number: index + 1,
-      weekday: weekdayFormat.format(date),
-      weekend: date.getUTCDay() % 6 === 0,
-    }
-  })
+  const period = getPeriod(view, anchor)
+  const dayCount = period.days.length
+  const showsToday = period.from <= today && period.to >= today
 
-  // Quand le mois ne tient pas à l'écran (téléphone), on l'ouvre sur aujourd'hui.
+  // Quand la période ne tient pas à l'écran (téléphone), on l'ouvre sur aujourd'hui.
   const scroller = React.useRef<HTMLDivElement>(null)
+  const todayIndex = showsToday ? daysBetween(period.from, today) : 0
   React.useEffect(() => {
     const element = scroller.current
     if (!element) return
-    const day = month === today.slice(0, 7) ? Number(today.slice(8)) : 1
     const hidden = element.scrollWidth - element.clientWidth
-    element.scrollLeft = (hidden * (day - 1)) / (dayCount - 1)
-  }, [month, today, dayCount])
+    element.scrollLeft = (hidden * todayIndex) / (dayCount - 1)
+  }, [period.from, todayIndex, dayCount])
 
-  function changeMonth(offset: number) {
-    const next = new Date(Date.UTC(year, monthIndex + offset, 1))
-    setMonth(next.toISOString().slice(0, 7))
+  function changeView(next: CalendarView) {
+    // En zoomant, on reste autour d'aujourd'hui s'il est affiché.
+    setAnchor(showsToday ? today : period.from)
+    setView(next)
+  }
+
+  function move(direction: 1 | -1) {
+    setAnchor(shiftPeriod(view, anchor, direction))
     setSelectedId(null)
   }
 
   const bookings = getBookings(trucks, reservations)
   const visible = bookings.filter(
-    (booking) =>
-      booking.from <= days[dayCount - 1]!.date && booking.to >= days[0]!.date
+    (booking) => booking.from <= period.to && booking.to >= period.from
   )
   const unassigned = visible.filter((booking) => booking.truckId === null)
   const selected = visible.find((booking) => booking.id === selectedId)
@@ -329,8 +452,14 @@ function MonthCalendar({ today }: { today: string }) {
   const selectedTrailer = trailers.find(
     (trailer) => trailer.id === selected?.trailerId
   )
-  const loads = days.map((day) => getDayLoad(trucks, bookings, day.date))
-  const rowProps = { days, today, selectedId, onSelect: setSelectedId }
+  const loads = period.days.map((day) => getDayLoad(trucks, bookings, day.date))
+  const rowProps = {
+    view,
+    period,
+    today,
+    selectedId,
+    onSelect: setSelectedId,
+  }
 
   return (
     <>
@@ -339,16 +468,16 @@ function MonthCalendar({ today }: { today: string }) {
           <Button
             variant="outline"
             className="size-10"
-            aria-label="Mois précédent"
-            onClick={() => changeMonth(-1)}
+            aria-label={calendarViews[view].previous}
+            onClick={() => move(-1)}
           >
             <ChevronLeft aria-hidden />
           </Button>
           <Button
             variant="outline"
             className="size-10"
-            aria-label="Mois suivant"
-            onClick={() => changeMonth(1)}
+            aria-label={calendarViews[view].next}
+            onClick={() => move(1)}
           >
             <ChevronRight aria-hidden />
           </Button>
@@ -356,14 +485,14 @@ function MonthCalendar({ today }: { today: string }) {
             aria-live="polite"
             className="ml-2 text-lg font-bold tracking-tight first-letter:uppercase"
           >
-            {monthFormat.format(new Date(Date.UTC(year, monthIndex, 1)))}
+            {period.title}
           </h2>
-          {month !== today.slice(0, 7) && (
+          {!showsToday && (
             <Button
               variant="ghost"
               className="h-10 px-3 text-primary"
               onClick={() => {
-                setMonth(today.slice(0, 7))
+                setAnchor(today)
                 setSelectedId(null)
               }}
             >
@@ -371,88 +500,107 @@ function MonthCalendar({ today }: { today: string }) {
             </Button>
           )}
         </div>
+        <div className="flex flex-wrap gap-2">
+          <Select
+            aria-label="Choisir la vue"
+            className="w-48"
+            value={view}
+            onChange={(event) => changeView(event.target.value as CalendarView)}
+          >
+            {Object.entries(calendarViews).map(([value, { label }]) => (
+              <option key={value} value={value}>
+                {label}
+              </option>
+            ))}
+          </Select>
+          <SiteFilter value={site} onChange={setSite} />
+        </div>
       </div>
       <Legend />
 
-      <div ref={scroller} className="relative mt-5 overflow-x-auto">
-        <div style={{ minWidth: `${9 + dayCount * 1.75}rem` }}>
-          <div className="flex">
-            <div className="sticky left-0 z-10 w-28 shrink-0 border-r bg-background md:w-36" />
-            <div
-              className="grid flex-1"
-              style={{
-                gridTemplateColumns: `repeat(${dayCount}, minmax(1.75rem, 1fr))`,
-              }}
-            >
-              {days.map((day) => (
-                <div
-                  key={day.date}
-                  aria-current={day.date === today ? "date" : undefined}
-                  className={cn(
-                    "py-2 text-center text-[0.8125rem] tabular-nums",
-                    day.weekend && "bg-muted",
-                    day.date === today &&
-                      "bg-status-taken-soft font-bold text-primary"
-                  )}
-                >
-                  <span aria-hidden className="block text-xs uppercase">
-                    {day.weekday}
-                  </span>
-                  {day.number}
-                </div>
-              ))}
-            </div>
-          </div>
-          <DayLoadRow loads={loads} today={today} />
-          {unassigned.length > 0 && (
+      <div ref={scroller} className="relative mt-2 overflow-x-auto">
+        <div
+          style={{
+            minWidth: `${9 + dayCount * calendarViews[view].dayWidth}rem`,
+          }}
+        >
+          <CalendarHeader
+            view={view}
+            period={period}
+            today={today}
+            onOpenMonth={(date) => {
+              setAnchor(date)
+              setView("mois")
+            }}
+          />
+          {/* Les demandes ne visent pas un site : ces deux lignes valent pour toute la flotte. */}
+          {!site && (
+            <DayLoadRow
+              loads={loads}
+              view={view}
+              period={period}
+              today={today}
+            />
+          )}
+          {!site && unassigned.length > 0 && (
             <CalendarRow
               title="À attribuer"
               bookings={unassigned}
               {...rowProps}
             />
           )}
-          {sites.map((site) => {
-            const here = trucks.filter((truck) => truck.site === site)
-            if (here.length === 0) return null
-            return (
-              <React.Fragment key={site}>
-                <GroupTitle>{site}</GroupTitle>
-                {here.map((truck) => (
-                  <CalendarRow
-                    key={truck.id}
-                    title={truck.name}
-                    subtitle={truckModels[truck.model].label}
-                    href={`/camions/${truck.id}`}
-                    bookings={visible.filter(
-                      (booking) => booking.truckId === truck.id
-                    )}
-                    {...rowProps}
-                  />
-                ))}
-              </React.Fragment>
-            )
-          })}
-          <GroupTitle>Remorques</GroupTitle>
-          {trailers.map((trailer) => (
+          {trucks.filter(inSite).map((truck) => (
             <CalendarRow
-              key={trailer.id}
-              title={trailer.name}
-              subtitle={trailer.site}
-              compact
+              key={truck.id}
+              title={truck.name}
+              subtitle={truck.site}
+              href={`/camions/${truck.id}`}
               bookings={visible.filter(
-                (booking) => booking.trailerId === trailer.id
+                (booking) => booking.truckId === truck.id
               )}
               {...rowProps}
             />
           ))}
+          <div className="border-y">
+            <button
+              type="button"
+              aria-expanded={showTrailers}
+              onClick={() => setShowTrailers(!showTrailers)}
+              className="sticky left-0 flex h-11 cursor-pointer items-center gap-1.5 rounded-sm text-sm font-medium text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset"
+            >
+              Remorques ({trailers.filter(inSite).length})
+              <ChevronDown
+                aria-hidden
+                className={cn(
+                  "size-4 transition-transform",
+                  showTrailers && "rotate-180"
+                )}
+              />
+            </button>
+          </div>
+          {showTrailers &&
+            trailers
+              .filter(inSite)
+              .map((trailer) => (
+                <CalendarRow
+                  key={trailer.id}
+                  title={trailer.name}
+                  subtitle={trailer.site}
+                  compact
+                  bookings={visible.filter(
+                    (booking) => booking.trailerId === trailer.id
+                  )}
+                  {...rowProps}
+                />
+              ))}
         </div>
       </div>
 
       <div
         aria-live="polite"
         className={cn(
-          "min-h-20 border-t bg-background py-4",
-          selected && "sticky bottom-0 z-20"
+          "min-h-20 bg-background py-4",
+          selected && "sticky bottom-0 z-20 border-t"
         )}
       >
         {selected ? (
@@ -496,5 +644,5 @@ function MonthCalendar({ today }: { today: string }) {
 
 export function FleetCalendar() {
   const today = useToday()
-  return today ? <MonthCalendar today={today} /> : null
+  return today ? <Planning today={today} /> : null
 }
