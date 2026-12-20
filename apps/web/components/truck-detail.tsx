@@ -13,10 +13,12 @@ import { FormDialog } from "@/components/form-dialog"
 import { Select } from "@/components/form-fields"
 import { LicensePlate } from "@/components/license-plate"
 import { PageTitle } from "@/components/page-title"
+import { NewReservationDialog } from "@/components/new-reservation-dialog"
 import { QrCodeDialog } from "@/components/qr-code-dialog"
 import { ToneBadge, TruckStatusBadge } from "@/components/status-badge"
 import { TeamLabel } from "@/components/team-swatch"
 import { EditTruckDialog } from "@/components/truck-form-dialog"
+import { Tilt } from "@/components/tilt"
 import { TruckStage } from "@/components/truck-stage"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
@@ -124,11 +126,14 @@ function Summary({ truck }: { truck: Truck }) {
 
   return (
     <section className="mt-5 grid overflow-hidden rounded-xl border lg:grid-cols-2">
-      <TruckStage
-        model={truck.model}
-        className="lg:px-10"
-        sizes="(min-width: 1024px) 512px, 100vw"
-      />
+      <Tilt>
+        <TruckStage
+          model={truck.model}
+          moving={Boolean(current)}
+          className="h-full min-h-56 lg:px-10"
+          sizes="(min-width: 1024px) 512px, 100vw"
+        />
+      </Tilt>
       <div className="flex flex-col gap-6 p-5 md:p-7">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <LicensePlate value={truck.plate} />
@@ -269,7 +274,10 @@ function Maintenance({ truck }: { truck: Truck }) {
           submitLabel="Ajouter l’entretien"
           trigger={
             <Button className="h-10 px-3.5">
-              <Plus aria-hidden />
+              <Plus
+                aria-hidden
+                className="transition-transform duration-300 group-hover/button:rotate-90 motion-reduce:transition-none"
+              />
               Ajouter un entretien
             </Button>
           }
@@ -465,7 +473,10 @@ function Issues({ truck }: { truck: Truck }) {
           submitLabel="Signaler"
           trigger={
             <Button className="h-10 px-3.5">
-              <Plus aria-hidden />
+              <Plus
+                aria-hidden
+                className="transition-transform duration-300 group-hover/button:rotate-90 motion-reduce:transition-none"
+              />
               Signaler un problème
             </Button>
           }
@@ -710,7 +721,12 @@ export function TruckDetail({ id }: { id: string }) {
         <span className="text-[0.9375rem] text-muted-foreground">
           {truckModels[truck.model].label}, {truck.site}
         </span>
-        <div className="ml-auto flex gap-2">
+        <div className="ml-auto flex flex-wrap gap-2">
+          <NewReservationDialog
+            defaultTruckId={truck.id}
+            label="Réserver"
+            variant="outline"
+          />
           <QrCodeDialog truck={truck} />
           <EditTruckDialog truck={truck} />
         </div>

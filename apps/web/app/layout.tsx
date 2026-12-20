@@ -1,13 +1,20 @@
-import type { Metadata } from "next"
+import type { Metadata, Viewport } from "next"
 import { Hanken_Grotesk } from "next/font/google"
 
 import "@workspace/ui/globals.css"
 import { TooltipProvider } from "@workspace/ui/components/tooltip"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { ReservationsProvider } from "@/components/reservations-provider"
 import { ThemeProvider } from "@/components/theme-provider"
+import { TrucksProvider } from "@/components/trucks-provider"
 
 const fontSans = Hanken_Grotesk({ subsets: ["latin"], variable: "--font-sans" })
+
+export const viewport: Viewport = {
+  themeColor: "#1d3e94",
+  viewportFit: "cover",
+}
 
 export const metadata: Metadata = {
   title: { default: "FFCK Camions", template: "%s · FFCK Camions" },
@@ -27,7 +34,12 @@ export default function RootLayout({
     >
       <body>
         <ThemeProvider forcedTheme="light">
-          <TooltipProvider>{children}</TooltipProvider>
+          <TooltipProvider>
+            {/* Données partagées par l'espace admin et l'espace membre. */}
+            <TrucksProvider>
+              <ReservationsProvider>{children}</ReservationsProvider>
+            </TrucksProvider>
+          </TooltipProvider>
         </ThemeProvider>
       </body>
     </html>

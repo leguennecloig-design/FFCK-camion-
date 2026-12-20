@@ -48,7 +48,7 @@ function Label({ truck }: { truck: Truck }) {
       <div className="grid justify-items-center gap-4 rounded-lg border py-6">
         <QRCodeSVG
           ref={code}
-          value={`${window.location.origin}/camions/${truck.id}`}
+          value={`${window.location.origin}/membre/camion/${truck.id}`}
           size={208}
           level="M"
           title={`QR code de ${truck.name}`}
@@ -83,7 +83,8 @@ export function QrCodeDialog({ truck }: { truck: Truck }) {
             QR code du camion
           </DialogTitle>
           <DialogDescription>
-            À coller dans la cabine. Il ouvre la fiche du camion.
+            À coller dans la cabine. Le membre le scanne pour prendre ou rendre
+            le camion.
           </DialogDescription>
         </DialogHeader>
         <Label truck={truck} />

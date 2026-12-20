@@ -1,5 +1,7 @@
 "use client"
 
+import { Check, CircleAlert, Inbox } from "lucide-react"
+import Image from "next/image"
 import * as React from "react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -13,59 +15,146 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@workspace/ui/components/dialog"
-import { Label } from "@workspace/ui/components/label"
 import { Tabs, TabsContent } from "@workspace/ui/components/tabs"
+import { cn } from "@workspace/ui/lib/utils"
 
 import { AppTabsList, AppTabsTrigger } from "@/components/app-tabs"
+import { DateTile } from "@/components/date-tile"
 import { DisclosureRow } from "@/components/disclosure"
-import { FormField, Select, Textarea } from "@/components/form-fields"
+import { FormField, Textarea } from "@/components/form-fields"
 import { useReservations } from "@/components/reservations-provider"
 import { TeamLabel } from "@/components/team-swatch"
 import { useTrucks } from "@/components/trucks-provider"
+import {
+  trailerOptions,
+  truckOptions,
+  VehiclePicker,
+} from "@/components/vehicle-picker"
 import { useToday } from "@/hooks/use-today"
-import { formatDate, formatPeriod } from "@/lib/format"
+import { daysBetween, formatDate, formatPeriod } from "@/lib/format"
 import {
   findConflict,
   findOverloads,
   getBookings,
-  type Booking,
   type Reservation,
 } from "@/lib/reservations"
-import { truckModels } from "@/lib/trucks"
+import { trailerImage, type Trailer } from "@/lib/trailers"
+import { truckModels, type Truck } from "@/lib/trucks"
+
+function duration(from: string, to: string) {
+  const days = daysBetween(from, to) + 1
+  return `${days} jour${days > 1 ? "s" : ""}`
+}
+
+/** Petite image du camion attribué, ou une place vide à pointillés. */
+function VehicleThumb({
+  truck,
+  trailer,
+}: {
+  truck?: Truck
+  trailer?: Trailer
+}) {
+  return (
+    <span className="hidden w-60 shrink-0 items-center gap-2.5 sm:flex">
+      <span
+        className={cn(
+          "flex h-10 w-16 shrink-0 items-end justify-center rounded-md px-1 pb-1",
+          truck ? "bg-stage" : "border border-dashed border-foreground/25"
+        )}
+      >
+        {truck && (
+          <Image
+            src={truckModels[truck.model].image}
+            alt=""
+            width={1418}
+            height={631}
+            sizes="64px"
+            className="h-auto w-full transition-transform duration-500 motion-safe:group-hover/sum:translate-x-1"
+          />
+        )}
+      </span>
+      {trailer && (
+        <span className="-ml-2 flex h-10 w-12 shrink-0 items-end justify-center rounded-md bg-stage px-1 pb-1">
+          <Image
+            src={trailerImage.src}
+            alt=""
+            width={trailerImage.width}
+            height={trailerImage.height}
+            sizes="48px"
+            className="h-auto w-full transition-transform duration-500 motion-safe:group-hover/sum:translate-x-1"
+          />
+        </span>
+      )}
+      <span className="min-w-0 text-sm leading-tight">
+        <span
+          className={cn(
+            "block truncate font-semibold",
+            !truck && "text-muted-foreground"
+          )}
+        >
+          {truck?.name ?? "À attribuer"}
+        </span>
+        {trailer && (
+          <span className="block truncate text-muted-foreground">
+            + {trailer.name}
+          </span>
+        )}
+      </span>
+    </span>
+  )
+}
 
 function ReservationRow({
   reservation,
-  aside,
+  muted = false,
+  truck,
+  trailer,
   children,
 }: {
   reservation: Reservation
-  aside?: string
+  muted?: boolean
+  truck?: Truck
+  trailer?: Trailer
   children: React.ReactNode
 }) {
   return (
     <DisclosureRow
       group="reservations"
-      title={`${reservation.action} à ${reservation.place}`}
-      detail={`${formatPeriod(reservation.from, reservation.to)}, ${reservation.requester}`}
-      aside={
-        aside && (
-          <span className="hidden text-sm font-medium sm:block">{aside}</span>
-        )
+      leading={
+        <DateTile
+          date={reservation.from}
+          team={reservation.team}
+          muted={muted}
+        />
       }
+      title={`${reservation.action} à ${reservation.place}`}
+      detail={
+        <>
+          {formatPeriod(reservation.from, reservation.to)}
+          <span className="text-foreground/70">
+            {" "}
+            ({duration(reservation.from, reservation.to)})
+          </span>
+          , {reservation.requester}
+        </>
+      }
+      aside={<VehicleThumb truck={truck} trailer={trailer} />}
     >
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_17rem] lg:gap-8">
-        <div className="text-sm">
+      <div className="grid gap-5 sm:pl-[4.5rem]">
+        <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <TeamLabel team={reservation.team} />
-          <p className="mt-2 text-muted-foreground">
-            {reservation.club}, demandé le {formatDate(reservation.requestedOn)}
-          </p>
-          {reservation.refusalReason && (
-            <p className="mt-2">
-              <span className="font-semibold">Motif :</span>{" "}
-              {reservation.refusalReason}
-            </p>
-          )}
+          <span className="text-muted-foreground">
+            {reservation.manual
+              ? `Ajoutée par toi le ${formatDate(reservation.requestedOn)}`
+              : `${reservation.club}, demandé le ${formatDate(reservation.requestedOn)}`}
+          </span>
         </div>
+        {reservation.refusalReason && (
+          <p className="rounded-lg bg-muted px-4 py-3 text-sm">
+            <span className="font-semibold">Motif du refus :</span>{" "}
+            {reservation.refusalReason}
+          </p>
+        )}
         {children}
       </div>
     </DisclosureRow>
@@ -139,15 +228,6 @@ function RefuseDialog({
   )
 }
 
-function ConflictNote({ conflict }: { conflict: Booking }) {
-  return (
-    <>
-      {conflict.kind === "immobilisé" ? "Immobilisé" : "Déjà pris"} :{" "}
-      {conflict.place}, {formatPeriod(conflict.from, conflict.to)}.
-    </>
-  )
-}
-
 /** Prévient quand il y a plus de demandes que de camions libres. */
 function OverloadNotice() {
   const { trucks } = useTrucks()
@@ -163,10 +243,13 @@ function OverloadNotice() {
   return overloads.map(({ from, to, missing }) => (
     <p
       key={from}
-      className="mb-4 rounded-lg bg-status-alert-soft px-4 py-3 text-[0.9375rem] font-medium text-status-alert"
+      className="mb-4 flex items-center gap-3 rounded-lg bg-status-alert-soft px-4 py-3 text-[0.9375rem] font-medium text-status-alert"
     >
-      Il manque {missing} camion{missing > 1 && "s"} ({formatPeriod(from, to)})
-      : plus de demandes que de camions libres.
+      <CircleAlert aria-hidden className="size-5 shrink-0" />
+      <span>
+        Il manque {missing} camion{missing > 1 && "s"} ({formatPeriod(from, to)}
+        ) : plus de demandes que de camions libres.
+      </span>
     </p>
   ))
 }
@@ -178,82 +261,70 @@ function PendingReservation({
   reservation: Reservation
   onDone: (message: string) => void
 }) {
-  const id = React.useId()
   const { trucks, trailers } = useTrucks()
   const { reservations, accept, refuse } = useReservations()
-  const [truckId, setTruckId] = React.useState(reservation.truckId ?? "")
-  const [trailerId, setTrailerId] = React.useState(reservation.trailerId ?? "")
-
   const bookings = getBookings(trucks, reservations)
-  const conflictFor = (resource: "truckId" | "trailerId", candidate: string) =>
-    findConflict(
-      bookings,
-      resource,
-      candidate,
-      reservation.from,
-      reservation.to
-    )
+  const conflictFor =
+    (resource: "truckId" | "trailerId") => (candidate: string) =>
+      findConflict(
+        bookings,
+        resource,
+        candidate,
+        reservation.from,
+        reservation.to
+      )
+
+  // Le véhicule demandé n'est proposé que s'il est encore libre.
+  const freeOrEmpty = (resource: "truckId" | "trailerId") => {
+    const id = reservation[resource]
+    return id && !conflictFor(resource)(id) ? id : ""
+  }
+  const [truckId, setTruckId] = React.useState(() => freeOrEmpty("truckId"))
+  const [trailerId, setTrailerId] = React.useState(() =>
+    freeOrEmpty("trailerId")
+  )
 
   const truck = trucks.find((candidate) => candidate.id === truckId)
-  const conflict = truck && conflictFor("truckId", truck.id)
-  const trailerConflict = trailerId && conflictFor("trailerId", trailerId)
+  const trailer = trailers.find((candidate) => candidate.id === trailerId)
+  const conflict = truck && conflictFor("truckId")(truck.id)
+  const trailerConflict = trailerId && conflictFor("trailerId")(trailerId)
   const who = `${reservation.requester}, ${reservation.action.toLowerCase()} à ${reservation.place}`
+  const wanted = trucks.find(
+    (candidate) => candidate.id === reservation.truckId
+  )
 
   return (
-    <ReservationRow
-      reservation={reservation}
-      aside={truck?.name ?? "À attribuer"}
-    >
-      <div>
-        <Label htmlFor={id}>Camion attribué</Label>
-        <Select
-          id={id}
-          value={truckId}
-          onChange={(event) => setTruckId(event.target.value)}
-          aria-describedby={`${id}-note`}
-          className="mt-2"
-        >
-          <option value="" disabled>
-            Choisir un camion
-          </option>
-          {trucks.map((candidate) => (
-            <option key={candidate.id} value={candidate.id}>
-              {candidate.name}, {truckModels[candidate.model].label}
-              {conflictFor("truckId", candidate.id) ? " (indisponible)" : ""}
-            </option>
-          ))}
-        </Select>
-        <p
-          id={`${id}-note`}
-          className="mt-2 text-[0.8125rem] text-status-alert empty:hidden"
-        >
-          {conflict && <ConflictNote conflict={conflict} />}
+    <ReservationRow reservation={reservation} truck={truck} trailer={trailer}>
+      <div className="grid gap-3">
+        <p className="text-sm font-medium">
+          Camion
+          {wanted && (
+            <span className="font-normal text-muted-foreground">
+              {" "}
+              (le demandeur voulait {wanted.name}
+              {wanted.id !== truckId && ", pas libre sur ces dates"})
+            </span>
+          )}
         </p>
-        <Label htmlFor={`${id}-trailer`} className="mt-4">
-          Remorque
-        </Label>
-        <Select
-          id={`${id}-trailer`}
-          value={trailerId}
-          onChange={(event) => setTrailerId(event.target.value)}
-          aria-describedby={`${id}-trailer-note`}
-          className="mt-2"
-        >
-          <option value="">Sans remorque</option>
-          {trailers.map((candidate) => (
-            <option key={candidate.id} value={candidate.id}>
-              {candidate.name}, {candidate.site}
-              {conflictFor("trailerId", candidate.id) ? " (indisponible)" : ""}
-            </option>
-          ))}
-        </Select>
-        <p
-          id={`${id}-trailer-note`}
-          className="mt-2 text-[0.8125rem] text-status-alert empty:hidden"
-        >
-          {trailerConflict && <ConflictNote conflict={trailerConflict} />}
-        </p>
-        <div className="mt-4 flex gap-2">
+        <VehiclePicker
+          label="Camion attribué"
+          name={`truck-${reservation.id}`}
+          options={truckOptions(trucks, conflictFor("truckId"))}
+          value={conflict ? "" : truckId}
+          onChange={setTruckId}
+          className="lg:grid-cols-6"
+        />
+        <p className="mt-2 text-sm font-medium">Remorque</p>
+        <VehiclePicker
+          label="Remorque"
+          name={`trailer-${reservation.id}`}
+          noneLabel="Sans remorque"
+          options={trailerOptions(trailers, conflictFor("trailerId"))}
+          value={trailerConflict ? "" : trailerId}
+          onChange={setTrailerId}
+          className="sm:grid-cols-4"
+        />
+        <div className="mt-3 flex gap-2 sm:max-w-sm">
           <RefuseDialog
             reservation={reservation}
             onRefuse={(reason) => {
@@ -269,9 +340,15 @@ function PendingReservation({
               onDone(`Demande acceptée : ${who}.`)
             }}
           >
+            <Check aria-hidden />
             Accepter
           </Button>
         </div>
+        {!truck && (
+          <p className="text-sm text-muted-foreground">
+            Choisis un camion libre pour pouvoir accepter.
+          </p>
+        )}
       </div>
     </ReservationRow>
   )
@@ -294,13 +371,13 @@ function HandledReservation({
   return (
     <ReservationRow
       reservation={reservation}
-      aside={[truck?.name, trailer?.name.toLowerCase()]
-        .filter(Boolean)
-        .join(", ")}
+      muted={reservation.status === "refusée"}
+      truck={truck}
+      trailer={trailer}
     >
       <Button
         variant="outline"
-        className="h-10 px-4 lg:justify-self-end"
+        className="h-10 w-fit px-4"
         onClick={() => {
           reopen(reservation.id)
           onDone("Demande remise en attente.")
@@ -346,8 +423,10 @@ export function ReservationList() {
       </AppTabsList>
       <p
         role="status"
-        className="rounded-lg bg-status-available-soft px-4 py-3 text-[0.9375rem] font-medium text-status-available empty:hidden"
+        key={message}
+        className="flex items-center gap-3 rounded-lg bg-status-available-soft px-4 py-3 text-[0.9375rem] font-medium text-status-available empty:hidden motion-safe:animate-fade-up"
       >
+        {message && <Check aria-hidden className="size-5 shrink-0" />}
         {message}
       </p>
       {sections.map(({ status, empty }) => {
@@ -361,7 +440,12 @@ export function ReservationList() {
           <TabsContent key={status} value={status}>
             {status === "en attente" && <OverloadNotice />}
             {items.length === 0 ? (
-              <p className="py-10 text-muted-foreground">{empty}</p>
+              <div className="flex flex-col items-center gap-3 py-14 text-center text-muted-foreground">
+                <span className="flex size-12 items-center justify-center rounded-full bg-stage">
+                  <Inbox aria-hidden className="size-6 text-primary" />
+                </span>
+                {empty}
+              </div>
             ) : (
               <ul>
                 {items.map((item) => (

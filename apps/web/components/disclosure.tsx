@@ -22,7 +22,7 @@ export function Disclosure({
         {label}
         <ChevronDown
           aria-hidden
-          className="size-4 transition-transform group-open/more:rotate-180"
+          className="size-4 transition-transform duration-300 group-open/more:rotate-180"
         />
       </summary>
       {children}
@@ -36,9 +36,12 @@ export function DisclosureRow({
   title,
   detail,
   aside,
+  leading,
   children,
 }: {
   group: string
+  /** Image ou pastille à gauche du titre. */
+  leading?: React.ReactNode
   title: string
   detail: React.ReactNode
   aside?: React.ReactNode
@@ -47,9 +50,10 @@ export function DisclosureRow({
   return (
     <li className="border-b last:border-0">
       <details name={group} className="group/row">
-        <summary className="flex min-h-16 cursor-pointer list-none items-center gap-4 rounded-sm py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+        <summary className="group/sum flex min-h-16 cursor-pointer list-none items-center gap-4 rounded-sm py-3.5 outline-none focus-visible:ring-2 focus-visible:ring-ring [&::-webkit-details-marker]:hidden">
+          {leading}
           <span className="min-w-0 flex-1">
-            <span className="block text-[0.9375rem] font-semibold">
+            <span className="block text-[0.9375rem] font-semibold transition-colors duration-200 group-hover/sum:text-primary">
               {title}
             </span>
             <span className="mt-0.5 block text-sm text-muted-foreground">
@@ -59,10 +63,12 @@ export function DisclosureRow({
           {aside}
           <ChevronDown
             aria-hidden
-            className="size-4 shrink-0 text-muted-foreground transition-transform group-open/row:rotate-180"
+            className="size-4 shrink-0 text-muted-foreground transition-[rotate,translate,color] duration-300 group-open/row:rotate-180 group-hover/sum:text-primary motion-safe:group-hover/sum:translate-y-0.5 motion-safe:group-open/row:group-hover/sum:-translate-y-0.5"
           />
         </summary>
-        <div className="pt-1 pb-6">{children}</div>
+        <div className="pt-1 pb-6 motion-safe:group-open/row:animate-fade-up">
+          {children}
+        </div>
       </details>
     </li>
   )

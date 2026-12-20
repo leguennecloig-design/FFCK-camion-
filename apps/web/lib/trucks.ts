@@ -1,3 +1,4 @@
+import type { Coordinates } from "@/lib/places"
 import type { Team } from "@/lib/teams"
 
 export type TruckStatus = "disponible" | "pris" | "maintenance"
@@ -89,6 +90,8 @@ export type Truck = {
   mileage: number
   status: TruckStatus
   position: string | null
+  /** Point GPS envoyé par le téléphone au retour, s'il a été partagé. */
+  positionCoordinates?: Coordinates | null
   inspectionDue: string | null
   pollutionDue: string | null
   insuranceDue: string | null

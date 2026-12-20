@@ -9,3 +9,10 @@ export type Trailer = {
   capacity: number | null
   referent: string | null
 }
+
+/** Remorque à bateaux vue de profil, détourée. */
+export const trailerImage = {
+  src: "/modeles/remorque.webp",
+  width: 438,
+  height: 244,
+}

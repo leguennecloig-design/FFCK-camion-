@@ -300,7 +300,10 @@ export function AddTruckDialog() {
       onOpenChange={setOpen}
       trigger={
         <DialogTrigger render={<Button className="h-10 px-3.5" />}>
-          <Plus aria-hidden />
+          <Plus
+            aria-hidden
+            className="transition-transform duration-300 group-hover/button:rotate-90 motion-reduce:transition-none"
+          />
           Ajouter un camion
         </DialogTrigger>
       }

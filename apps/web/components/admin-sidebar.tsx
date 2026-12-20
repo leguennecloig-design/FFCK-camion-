@@ -6,6 +6,7 @@ import {
   ClipboardList,
   House,
   Map,
+  Smartphone,
   Truck,
   type LucideIcon,
 } from "lucide-react"
@@ -15,6 +16,7 @@ import { usePathname } from "next/navigation"
 import {
   Sidebar,
   SidebarContent,
+  SidebarFooter,
   SidebarGroup,
   SidebarGroupContent,
   SidebarGroupLabel,
@@ -63,7 +65,7 @@ function NavList({ items }: { items: NavItem[] }) {
           <SidebarMenuItem key={href}>
             <SidebarMenuButton
               isActive={active}
-              className="h-11 gap-3 px-3 text-[0.9375rem] font-medium transition-colors md:h-10 data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground [&_svg]:size-[1.125rem]"
+              className="h-11 gap-3 px-3 text-[0.9375rem] font-medium transition-colors duration-200 md:h-10 data-active:bg-sidebar-primary data-active:font-semibold data-active:text-sidebar-primary-foreground data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground data-active:motion-safe:animate-nav-in [&_svg]:size-[1.125rem]"
               render={
                 <Link
                   href={href}
@@ -72,8 +74,14 @@ function NavList({ items }: { items: NavItem[] }) {
                 />
               }
             >
-              <Icon strokeWidth={1.75} aria-hidden />
-              <span>{label}</span>
+              <Icon
+                strokeWidth={1.75}
+                aria-hidden
+                className="transition-transform duration-200 group-hover/menu-button:scale-110 motion-reduce:transition-none"
+              />
+              <span className="transition-transform duration-200 group-hover/menu-button:translate-x-0.5 motion-reduce:transition-none">
+                {label}
+              </span>
             </SidebarMenuButton>
             {href === "/reservations" && pendingCount > 0 && (
               <SidebarMenuBadge className="top-1/2! right-3 -translate-y-1/2 bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:bg-white peer-data-active/menu-button:text-primary">
@@ -121,6 +129,16 @@ export function AdminSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
+      {/* Maquette : en attendant les comptes, accès direct à l'écran des membres. */}
+      <SidebarFooter className="px-4 pb-5">
+        <Link
+          href="/membre"
+          className="flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2.5 text-sm font-medium transition-colors outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+        >
+          <Smartphone aria-hidden className="size-4" strokeWidth={1.75} />
+          Voir l’app des membres
+        </Link>
+      </SidebarFooter>
     </Sidebar>
   )
 }

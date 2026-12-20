@@ -29,6 +29,9 @@ export function locateTruck(truck: Truck): TruckLocation {
     truck,
     trip,
     place,
-    coordinates: (place && coordinates[place]) || null,
+    coordinates:
+      (place && coordinates[place]) ||
+      (!trip && truck.positionCoordinates) ||
+      null,
   }
 }

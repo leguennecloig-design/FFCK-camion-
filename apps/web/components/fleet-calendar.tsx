@@ -250,7 +250,9 @@ function CalendarRow({
           <p className="font-bold tracking-tight">{title}</p>
         )}
         {subtitle && (
-          <p className="text-[0.8125rem] text-muted-foreground">{subtitle}</p>
+          <p className="truncate text-[0.8125rem] text-muted-foreground">
+            {subtitle}
+          </p>
         )}
       </div>
       <div
@@ -282,7 +284,7 @@ function CalendarRow({
                 ...look.style,
               }}
               className={cn(
-                "relative cursor-pointer truncate border text-left text-[0.8125rem] font-semibold outline-none focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:z-10 aria-pressed:ring-2 aria-pressed:ring-foreground",
+                "relative cursor-pointer truncate border text-left text-[0.8125rem] font-semibold transition-[filter,translate,box-shadow] duration-200 outline-none hover:z-10 hover:shadow-md hover:brightness-95 focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:z-10 aria-pressed:ring-2 aria-pressed:ring-foreground motion-safe:hover:-translate-y-0.5",
                 labelled && "px-1.5",
                 view === "annee" ? "min-w-2" : "mx-px min-w-0",
                 booking.from >= period.from &&

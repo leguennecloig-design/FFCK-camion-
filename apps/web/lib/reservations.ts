@@ -19,6 +19,8 @@ export type Reservation = {
   status: ReservationStatus
   requestedOn: string
   refusalReason: string | null
+  /** Ajoutée directement par le chef des camions, sans demande. */
+  manual?: boolean
 }
 
 export type BookingKind =

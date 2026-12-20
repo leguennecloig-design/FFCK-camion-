@@ -1,31 +1,26 @@
 "use client"
 
-import { Plus } from "lucide-react"
+import { MapPin, Plus } from "lucide-react"
 import * as React from "react"
 
 import { Button } from "@workspace/ui/components/button"
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@workspace/ui/components/table"
 import { Tabs, TabsContent } from "@workspace/ui/components/tabs"
 
 import { AppTabsList, AppTabsTrigger } from "@/components/app-tabs"
 import { FormDialog } from "@/components/form-dialog"
 import { SiteFilter } from "@/components/form-fields"
+import { LicensePlate } from "@/components/license-plate"
 import { PageTitle } from "@/components/page-title"
 import { useReservations } from "@/components/reservations-provider"
 import { ToneBadge } from "@/components/status-badge"
+import { Tilt } from "@/components/tilt"
 import { TruckCard } from "@/components/truck-card"
 import { AddTruckDialog } from "@/components/truck-form-dialog"
+import { TruckStage } from "@/components/truck-stage"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
 import { formatDate } from "@/lib/format"
-import type { Trailer } from "@/lib/trailers"
+import { trailerImage, type Trailer } from "@/lib/trailers"
 import { sites, type Site } from "@/lib/trucks"
 
 function AddTrailerDialog() {
@@ -36,7 +31,10 @@ function AddTrailerDialog() {
       submitLabel="Ajouter la remorque"
       trigger={
         <Button className="h-10 px-3.5">
-          <Plus aria-hidden />
+          <Plus
+            aria-hidden
+            className="transition-transform duration-300 group-hover/button:rotate-90 motion-reduce:transition-none"
+          />
           Ajouter une remorque
         </Button>
       }
@@ -69,59 +67,77 @@ function AddTrailerDialog() {
   )
 }
 
-function TrailerTable({ trailers }: { trailers: Trailer[] }) {
+function TrailerCard({ trailer }: { trailer: Trailer }) {
   const { reservations } = useReservations()
   const today = useToday()
+  const current =
+    today &&
+    reservations.find(
+      (item) =>
+        item.trailerId === trailer.id &&
+        item.status === "acceptée" &&
+        item.from <= today &&
+        item.to >= today
+    )
 
   return (
-    <Table className="mt-2 text-[0.9375rem] [&_td]:py-3.5 [&_td:first-child]:pl-0 [&_th:first-child]:pl-0">
-      <TableHeader>
-        <TableRow className="hover:bg-transparent">
-          <TableHead>Remorque</TableHead>
-          <TableHead>Site</TableHead>
-          <TableHead>Bateaux</TableHead>
-          <TableHead>Référent</TableHead>
-          <TableHead>Aujourd’hui</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {trailers.map((trailer) => {
-          const current =
-            today &&
-            reservations.find(
-              (item) =>
-                item.trailerId === trailer.id &&
-                item.status === "acceptée" &&
-                item.from <= today &&
-                item.to >= today
-            )
-          return (
-            <TableRow key={trailer.id}>
-              <TableCell className="font-semibold">
+    <Tilt className="h-full rounded-xl">
+      <article className="h-full overflow-hidden rounded-xl border bg-card transition-[border-color,box-shadow] duration-300 hover:border-primary hover:shadow-[0_18px_40px_-24px_rgb(16_32_64/0.45)]">
+        <TruckStage
+          image={trailerImage}
+          moving={Boolean(current)}
+          className="h-52 px-10"
+          sizes="(min-width: 1280px) 400px, (min-width: 640px) 50vw, 100vw"
+        />
+        <div className="p-5">
+          <div className="flex items-center justify-between gap-3">
+            <div className="min-w-0">
+              <h2 className="truncate text-lg leading-snug font-bold tracking-tight">
                 {trailer.name}
-                <span className="block text-sm font-normal text-muted-foreground">
-                  {trailer.plate ?? "Plaque à renseigner"}
+              </h2>
+              <p className="truncate text-sm text-muted-foreground">
+                Remorque à bateaux
+              </p>
+            </div>
+            {current ? (
+              <ToneBadge tone="blue">Sortie</ToneBadge>
+            ) : (
+              <ToneBadge tone="green">Disponible</ToneBadge>
+            )}
+          </div>
+          <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
+            {trailer.plate ? (
+              <LicensePlate value={trailer.plate} />
+            ) : (
+              <span className="text-sm text-muted-foreground">
+                Plaque à renseigner
+              </span>
+            )}
+            {trailer.capacity ? (
+              <p className="text-2xl leading-none font-bold tracking-tight whitespace-nowrap tabular-nums">
+                {trailer.capacity}
+                <span className="ml-1.5 text-sm font-medium tracking-normal text-muted-foreground">
+                  bateaux
                 </span>
-              </TableCell>
-              <TableCell>{trailer.site}</TableCell>
-              <TableCell className="tabular-nums">
-                {trailer.capacity ?? "À renseigner"}
-              </TableCell>
-              <TableCell>{trailer.referent ?? "À renseigner"}</TableCell>
-              <TableCell>
-                {current ? (
-                  <ToneBadge tone="blue">
-                    Prise jusqu’au {formatDate(current.to)}
-                  </ToneBadge>
-                ) : (
-                  <ToneBadge tone="green">Disponible</ToneBadge>
-                )}
-              </TableCell>
-            </TableRow>
-          )
-        })}
-      </TableBody>
-    </Table>
+              </p>
+            ) : (
+              <span className="text-sm text-muted-foreground">
+                Capacité à renseigner
+              </span>
+            )}
+          </div>
+          <p className="mt-4 flex items-center gap-1.5 text-sm text-muted-foreground">
+            <MapPin aria-hidden className="size-4 shrink-0" />
+            <span className="truncate">
+              {current
+                ? `${current.place} jusqu’au ${formatDate(current.to)}`
+                : trailer.site}
+              {trailer.referent && `, ${trailer.referent}`}
+            </span>
+          </p>
+        </div>
+      </article>
+    </Tilt>
   )
 }
 
@@ -164,7 +180,18 @@ export function TruckList() {
           )}
         </TabsContent>
         <TabsContent value="remorques">
-          <TrailerTable trailers={trailers.filter(inSite)} />
+          <ul className="grid gap-5 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
+            {trailers.filter(inSite).map((trailer) => (
+              <li key={trailer.id}>
+                <TrailerCard trailer={trailer} />
+              </li>
+            ))}
+          </ul>
+          {!trailers.some(inSite) && (
+            <p className="py-6 text-muted-foreground">
+              Aucune remorque sur ce site.
+            </p>
+          )}
         </TabsContent>
       </Tabs>
     </>

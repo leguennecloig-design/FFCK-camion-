@@ -35,6 +35,8 @@ export function checkServiceKm(truck: Truck): Due | null {
 export type Alert = {
   id: string
   level: Due["level"]
+  /** null si l'alerte concerne toute la flotte. */
+  truck: Truck | null
   title: string
   detail: string
   href: string
@@ -49,6 +51,7 @@ export function getAlerts(
     ({ from, to, missing }): Alert => ({
       id: `manque-${from}`,
       level: "urgent",
+      truck: null,
       title: `Il manque ${missing} camion${missing > 1 ? "s" : ""}`,
       detail: `${from === to ? formatDate(from) : formatPeriod(from, to)}, plus de demandes que de camions libres`,
       href: "/calendrier",
@@ -77,6 +80,7 @@ export function getAlerts(
               {
                 id: `${truck.id}-${label}`,
                 level: due.level,
+                truck,
                 title: `${truck.name}, ${label.toLowerCase()}`,
                 detail: due.text,
                 href,
@@ -89,6 +93,7 @@ export function getAlerts(
         .map((issue): Alert => ({
           id: `${truck.id}-${issue.date}-${issue.description}`,
           level: issue.status === "ouvert" ? "urgent" : "proche",
+          truck,
           title: `${truck.name}, problème signalé`,
           detail: `${issue.description} (${issue.status})`,
           href,

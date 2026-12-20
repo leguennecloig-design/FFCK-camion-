@@ -10,6 +10,7 @@ type ReservationsContextValue = {
   accept: (id: string, truckId: string, trailerId: string | null) => void
   refuse: (id: string, reason: string) => void
   reopen: (id: string) => void
+  add: (reservation: Omit<Reservation, "id">) => void
 }
 
 const ReservationsContext =
@@ -44,6 +45,11 @@ export function ReservationsProvider({
         change(id, { status: "refusée", refusalReason }),
       reopen: (id: string) =>
         change(id, { status: "en attente", refusalReason: null }),
+      add: (reservation: Omit<Reservation, "id">) =>
+        setReservations((current) => [
+          ...current,
+          { ...reservation, id: `m${Date.now()}` },
+        ]),
     }
   }, [reservations])
 
