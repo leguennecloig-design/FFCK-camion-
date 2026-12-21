@@ -17,7 +17,7 @@ import { Button } from "@workspace/ui/components/button"
 import { Input } from "@workspace/ui/components/input"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { FormField } from "@/components/form-fields"
+import { FormField, Select } from "@/components/form-fields"
 import { LicensePlate } from "@/components/license-plate"
 import { BigButton } from "@/components/membre/big-button"
 import { CharterDialog } from "@/components/membre/charter-dialog"
@@ -25,6 +25,7 @@ import { DriverNameField } from "@/components/membre/driver-name-field"
 import { ReportProblem } from "@/components/membre/report-problem"
 import { ChoiceChips, Step } from "@/components/membre/request-form"
 import { useReservations } from "@/components/reservations-provider"
+import { useSettings } from "@/components/settings-provider"
 import { TruckStatusBadge } from "@/components/status-badge"
 import { TeamLabel } from "@/components/team-swatch"
 import { TruckStage } from "@/components/truck-stage"
@@ -297,7 +298,11 @@ function TakeForm({
 }) {
   const today = useToday()!
   const member = useStoredMember()
-  const { updateTruck } = useTrucks()
+  const { startTrip } = useTrucks()
+  const { teamNames, teamInfo } = useSettings()
+  const [team, setTeam] = React.useState(() =>
+    member?.team && teamNames.includes(member.team) ? member.team : ""
+  )
   const [reason, setReason] = React.useState("")
   const [place, setPlace] = React.useState("")
   const [back, setBack] = React.useState(today)
@@ -310,7 +315,7 @@ function TakeForm({
   const [askLower, setAskLower] = React.useState(false)
   const [askCharter, setAskCharter] = React.useState(false)
   const [errors, setErrors] = React.useState<
-    Partial<Record<"reason" | "name" | "km", string>>
+    Partial<Record<"name" | "team" | "reason" | "km", string>>
   >({})
   const form = React.useRef<HTMLFormElement>(null)
 
@@ -337,10 +342,13 @@ function TakeForm({
     if (!reservation && !action)
       next.reason = "Indique pourquoi tu prends le camion."
     if (!name.trim()) next.name = "Indique ton nom."
+    if (!reservation && !team) next.team = "Choisis ta catégorie."
     if (reading === "à vérifier") next.km = "Regarde le compteur et réponds."
     else if (startKm === null) next.km = "Recopie le compteur, en chiffres."
     setErrors(next)
-    const first = (["name", "reason", "km"] as const).find((f) => next[f])
+    const first = (["name", "team", "reason", "km"] as const).find(
+      (f) => next[f]
+    )
     if (first || startKm === null) {
       form.current
         ?.querySelector<HTMLElement>(`[data-field="${first}"]`)
@@ -357,30 +365,23 @@ function TakeForm({
   function leave() {
     if (startKm === null) return
     const driver = name.trim()
-    updateTruck(truck.id, {
-      status: "pris",
-      mileage: startKm,
-      trips: [
-        {
-          id: createId(),
-          driver,
-          driverEmail: member?.name === driver ? member.email : undefined,
-          reservationId: reservation?.id,
-          action: reservation?.action ?? action,
-          team: reservation?.team ?? "AUTRES",
-          place: reservation?.place ?? (place.trim() || null),
-          from: today,
-          to: reservation?.to ?? (back > today ? back : today),
-          startTime: nowTime(),
-          endTime: null,
-          startKm,
-          previousKm: startKm === truck.mileage ? undefined : truck.mileage,
-          endKm: null,
-          startPlace: truck.position ?? truck.site,
-          endPlace: null,
-        },
-        ...truck.trips,
-      ],
+    startTrip(truck, {
+      id: createId(),
+      driver,
+      driverEmail: member?.name === driver ? member.email : undefined,
+      reservationId: reservation?.id,
+      action: reservation?.action ?? action,
+      team: reservation?.team ?? team,
+      place: reservation?.place ?? (place.trim() || null),
+      from: today,
+      to: reservation?.to ?? (back > today ? back : today),
+      startTime: nowTime(),
+      endTime: null,
+      startKm,
+      previousKm: startKm === truck.mileage ? undefined : truck.mileage,
+      endKm: null,
+      startPlace: truck.position ?? truck.site,
+      endPlace: null,
     })
     saveDriverName(driver)
     onDone(
@@ -448,6 +449,31 @@ function TakeForm({
             clear("name")
           }}
         />
+        {!reservation && (
+          <FormField name="team" label="Catégorie" error={errors.team}>
+            {(control) => (
+              <Select
+                {...control}
+                data-field="team"
+                className="[&_select]:h-12 [&_select]:text-base [&_svg]:top-4"
+                value={team}
+                onChange={(event) => {
+                  setTeam(event.target.value)
+                  clear("team")
+                }}
+              >
+                <option value="" disabled>
+                  Choisis
+                </option>
+                {teamNames.map((code) => (
+                  <option key={code} value={code}>
+                    {teamInfo(code).label}
+                  </option>
+                ))}
+              </Select>
+            )}
+          </FormField>
+        )}
       </Step>
 
       {!reservation && (
@@ -618,7 +644,7 @@ function ReturnForm({
   onDone: (text: string) => void
 }) {
   const today = useToday()!
-  const { updateTruck } = useTrucks()
+  const { endTrip } = useTrucks()
   const trip = findCurrentTrip(truck)!
   const places = [
     ...new Set([truck.site, trip.startPlace, trip.place ?? truck.site]),
@@ -661,24 +687,17 @@ function ReturnForm({
             ?.focus()
           return
         }
-        updateTruck(truck.id, {
-          // Immobilisé pendant le trajet : il ne redevient pas disponible au retour.
-          status: findDowntime(truck, today) ? "maintenance" : "disponible",
-          mileage: endKm,
-          position: place,
-          positionCoordinates: coordinates,
-          trips: truck.trips.map((candidate) =>
-            candidate === trip
-              ? {
-                  ...trip,
-                  to: today,
-                  endKm,
-                  endTime: nowTime(),
-                  endPlace: place,
-                }
-              : candidate
-          ),
-        })
+        endTrip(
+          truck,
+          {
+            // Immobilisé pendant le trajet : il ne redevient pas disponible au retour.
+            status: findDowntime(truck, today) ? "maintenance" : "disponible",
+            mileage: endKm,
+            position: place,
+            positionCoordinates: coordinates,
+          },
+          { ...trip, to: today, endKm, endTime: nowTime(), endPlace: place }
+        )
         onDone(`${formatKm(endKm - trip.startKm)} km parcourus.`)
       }}
     >

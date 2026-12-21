@@ -14,6 +14,7 @@
     "@workspace/typescript-config": "workspace:*",
     "prettier": "^3.10.3",
     "prettier-plugin-tailwindcss": "^0.8.1",
+    "supabase": "^3.7.0",
     "turbo": "^2.11.14",
     "typescript": "^5"
   },

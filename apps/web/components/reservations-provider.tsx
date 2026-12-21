@@ -2,9 +2,9 @@
 
 import * as React from "react"
 
-import { logHistory } from "@/hooks/use-access"
-import { createListStore } from "@/hooks/use-stored-list"
-import { exampleReservations } from "@/lib/example-data"
+import { useData } from "@/hooks/use-database"
+import { toHistory } from "@/hooks/use-history"
+import { commit, type Operation } from "@/lib/database"
 import { reservationEvent } from "@/lib/history"
 import { createId } from "@/lib/id"
 import type { Reservation } from "@/lib/reservations"
@@ -21,29 +21,33 @@ type ReservationsContextValue = {
 const ReservationsContext =
   React.createContext<ReservationsContextValue | null>(null)
 
-const store = createListStore("ffck-camions-reservations", exampleReservations)
-
 export function ReservationsProvider({
   children,
 }: {
   children: React.ReactNode
 }) {
-  const reservations = store.useList()
+  const { reservations } = useData()
 
   const value = React.useMemo(() => {
     const change = (
       id: string,
       values: Partial<Reservation>,
+      op: Operation,
+      sent: Record<string, unknown>,
       title: string,
       reason?: string
     ) => {
       const before = reservations.find((reservation) => reservation.id === id)
-      if (before)
-        logHistory(reservationEvent(title, { ...before, ...values }, reason))
-      store.change((current) =>
-        current.map((reservation) =>
-          reservation.id === id ? { ...reservation, ...values } : reservation
-        )
+      if (!before) return
+      commit(
+        (data) => ({
+          reservations: data.reservations.map((reservation) =>
+            reservation.id === id ? { ...reservation, ...values } : reservation
+          ),
+        }),
+        op,
+        { id, ...sent },
+        toHistory(reservationEvent(title, { ...before, ...values }, reason))
       )
     }
 
@@ -52,18 +56,17 @@ export function ReservationsProvider({
       accept: (id: string, truckIds: string[], trailerIds: string[]) =>
         change(
           id,
-          {
-            status: "acceptée",
-            truckIds,
-            trailerIds,
-            refusalReason: null,
-          },
+          { status: "acceptée", truckIds, trailerIds, refusalReason: null },
+          "reservation_accept",
+          { truckIds, trailerIds },
           "Demande acceptée"
         ),
       refuse: (id: string, refusalReason: string) =>
         change(
           id,
           { status: "refusée", refusalReason },
+          "reservation_refuse",
+          { reason: refusalReason },
           "Demande refusée",
           `motif : ${refusalReason}`
         ),
@@ -71,18 +74,24 @@ export function ReservationsProvider({
         change(
           id,
           { status: "en attente", refusalReason: null },
+          "reservation_reopen",
+          {},
           "Réservation remise en attente"
         ),
-      add: (reservation: Omit<Reservation, "id">) => {
-        const id = createId()
-        store.change((current) => [...current, { ...reservation, id }])
-        logHistory(
-          reservationEvent(
-            reservation.author ? "Réservation directe" : "Demande envoyée",
-            reservation
+      add: (values: Omit<Reservation, "id">) => {
+        const reservation = { ...values, id: createId() }
+        commit(
+          (data) => ({ reservations: [...data.reservations, reservation] }),
+          "reservation_add",
+          reservation,
+          toHistory(
+            reservationEvent(
+              values.author ? "Réservation directe" : "Demande envoyée",
+              values
+            )
           )
         )
-        return id
+        return reservation.id
       },
     }
   }, [reservations])

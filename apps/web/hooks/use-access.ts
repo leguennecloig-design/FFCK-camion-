@@ -1,36 +1,18 @@
 import * as React from "react"
 
-import { recordHistory } from "@/hooks/use-history"
-import { readMember, useStoredMember } from "@/hooks/use-member"
-import { createListStore } from "@/hooks/use-stored-list"
-import {
-  findAccess,
-  mainAdmin,
-  profiles,
-  type Access,
-  type Profile,
-} from "@/lib/access"
-import { exampleAccess } from "@/lib/example-data"
-import type { HistoryEvent } from "@/lib/history"
+import { useData } from "@/hooks/use-database"
+import { toHistory } from "@/hooks/use-history"
+import { useStoredMember } from "@/hooks/use-member"
+import { profiles, type Access, type Profile } from "@/lib/access"
+import { commit, readSnapshot } from "@/lib/database"
 import { createId } from "@/lib/id"
 import type { Member } from "@/lib/member"
 
-// L'admin principal n'est pas dans cette liste : rien ne peut le retirer ni changer son profil.
-const store = createListStore<Access>("ffck-camions-acces", exampleAccess)
-
-/** Note des actions dans l'historique, au nom de la personne identifiée. */
-export function logHistory(...events: HistoryEvent[]) {
-  const member = readMember()
-  const access =
-    member && findAccess([mainAdmin, ...store.read()], member.email)
-  recordHistory(events, access?.name ?? member?.name ?? "Inconnu")
-}
-
-function logAccess(
+function accessHistory(
   title: string,
   { name, email, profile }: Omit<Access, "id">
 ) {
-  logHistory({
+  return toHistory({
     kind: "administration",
     title,
     detail: `${name}, ${email}, ${profiles[profile].label}`,
@@ -38,51 +20,59 @@ function logAccess(
 }
 
 export function addAccess(values: Omit<Access, "id">) {
-  logAccess("Accès ajouté", values)
-  store.change((people) => [...people, { ...values, id: createId() }])
+  const person = { ...values, id: createId() }
+  commit(
+    ({ access }) => ({ access: [...access, person] }),
+    "access_save",
+    person,
+    accessHistory("Accès ajouté", values)
+  )
 }
 
 export function updateAccess(id: string, values: Omit<Access, "id">) {
-  logAccess("Accès modifié", values)
-  store.change((people) =>
-    people.map((person) => (person.id === id ? { ...values, id } : person))
+  const person = { ...values, id }
+  commit(
+    ({ access }) => ({
+      access: access.map((other) => (other.id === id ? person : other)),
+    }),
+    "access_save",
+    person,
+    accessHistory("Accès modifié", values)
   )
 }
 
 export function removeAccess(id: string) {
-  const removed = store.read().find((person) => person.id === id)
-  if (removed) logAccess("Accès retiré", removed)
-  store.change((people) => people.filter((person) => person.id !== id))
+  const removed = readSnapshot().data?.access.find((other) => other.id === id)
+  if (!removed) return
+  commit(
+    ({ access }) => ({ access: access.filter((other) => other.id !== id) }),
+    "access_remove",
+    { id },
+    accessHistory("Accès retiré", removed)
+  )
 }
 
 /** Toutes les personnes ajoutées, l'admin principal en premier. */
 export function useAccessList() {
-  const people = store.useList()
-  return React.useMemo(
-    () => [
-      mainAdmin,
-      ...people.filter(({ email }) => email !== mainAdmin.email),
-    ],
-    [people]
-  )
+  return useData().access
 }
 
 export type Person = Member & { profile: Profile }
 
 /**
  * La personne identifiée sur cet appareil : null si personne, undefined pendant le rendu serveur.
- * Son profil vient toujours de la liste des accès, jamais de l'appareil.
+ * Son profil vient toujours de la base, jamais de l'appareil.
  */
 export function usePerson(): Person | null | undefined {
   const member = useStoredMember()
-  const people = useAccessList()
-  return React.useMemo(() => {
-    if (!member) return member
-    const access = findAccess(people, member.email)
-    return {
-      ...member,
-      name: access?.name ?? member.name,
-      profile: access?.profile ?? "demande",
-    }
-  }, [member, people])
+  const { me } = useData()
+  return React.useMemo(
+    () =>
+      member && {
+        ...member,
+        name: me?.name ?? member.name,
+        profile: me?.profile ?? "demande",
+      },
+    [member, me]
+  )
 }

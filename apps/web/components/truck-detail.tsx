@@ -502,7 +502,7 @@ function Issues({ truck }: { truck: Truck }) {
 }
 
 function Documents({ truck }: { truck: Truck }) {
-  const { updateTruck } = useTrucks()
+  const { saveDocument } = useTrucks()
   const today = useToday()
 
   return (
@@ -559,18 +559,15 @@ function Documents({ truck }: { truck: Truck }) {
                 },
               ]}
               onSubmit={({ text, file }) =>
-                updateTruck(truck.id, {
-                  documents: truck.documents.map((other) =>
-                    other === document
-                      ? {
-                          ...document,
-                          addedOn: today,
-                          expiresOn: text("expiresOn") || null,
-                          file: URL.createObjectURL(file("file")!),
-                        }
-                      : other
-                  ),
-                })
+                saveDocument(
+                  truck,
+                  {
+                    ...document,
+                    addedOn: today,
+                    expiresOn: text("expiresOn") || null,
+                  },
+                  file("file")!
+                )
               }
             />
           </div>

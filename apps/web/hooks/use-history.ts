@@ -1,39 +1,26 @@
-import { createListStore } from "@/hooks/use-stored-list"
+import { useData } from "@/hooks/use-database"
+import { readMember } from "@/hooks/use-member"
 import { getToday } from "@/hooks/use-today"
-import {
-  exampleHistory,
-  type HistoryEntry,
-  type HistoryEvent,
-} from "@/lib/history"
+import { readSnapshot } from "@/lib/database"
+import type { HistoryEntry, HistoryEvent } from "@/lib/history"
 import { createId } from "@/lib/id"
 import { nowTime } from "@/lib/member"
 
-const store = createListStore<HistoryEntry>(
-  "ffck-camions-historique",
-  exampleHistory
-)
-
-/** Au-delà, les plus anciennes lignes gardées sur l'appareil s'effacent. */
-const LIMIT = 2000
-
-/** `actor` : la personne identifiée, si l'événement ne nomme pas déjà quelqu'un. */
-export function recordHistory(events: HistoryEvent[], actor: string) {
-  if (events.length === 0) return
+/** Date des événements, au nom de la personne identifiée s'ils ne nomment pas déjà quelqu'un. */
+export function toHistory(...events: HistoryEvent[]): HistoryEntry[] {
+  const actor = readSnapshot().data?.me?.name ?? readMember()?.name ?? "Inconnu"
   const date = getToday()
   const time = nowTime()
-  store.change((entries) =>
-    [
-      ...entries,
-      ...events.map((event) => ({
-        ...event,
-        id: createId(),
-        date,
-        time,
-        actor: event.actor ?? actor,
-        truckIds: event.truckIds ?? [],
-      })),
-    ].slice(-LIMIT)
-  )
+  return events.map((event) => ({
+    ...event,
+    id: createId(),
+    date,
+    time,
+    actor: event.actor ?? actor,
+    truckIds: event.truckIds ?? [],
+  }))
 }
 
-export const useHistory = store.useList
+export function useHistory() {
+  return useData().history
+}

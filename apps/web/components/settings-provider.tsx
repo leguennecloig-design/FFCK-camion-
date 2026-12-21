@@ -2,14 +2,10 @@
 
 import * as React from "react"
 
-import { logHistory } from "@/hooks/use-access"
-import {
-  defaultActions,
-  defaultTeams,
-  unknownTeam,
-  type Team,
-  type TeamInfo,
-} from "@/lib/teams"
+import { useData } from "@/hooks/use-database"
+import { toHistory } from "@/hooks/use-history"
+import { commit } from "@/lib/database"
+import { unknownTeam, type Team, type TeamInfo } from "@/lib/teams"
 
 type SettingsContextValue = {
   teams: Record<Team, TeamInfo>
@@ -29,63 +25,85 @@ type SettingsContextValue = {
 
 const SettingsContext = React.createContext<SettingsContextValue | null>(null)
 
-function logSetting(title: string, detail: string) {
-  logHistory({ kind: "administration", title, detail })
+function settingHistory(title: string, detail: string) {
+  return toHistory({ kind: "administration", title, detail })
 }
 
-// Maquette : les réglages vivent en mémoire jusqu'au branchement de la base de données.
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
-  const [teams, setTeams] = React.useState(defaultTeams)
-  const [actions, setActions] = React.useState(defaultActions)
-  const [requestsOpen, setRequestsOpen] = React.useState(true)
+  const { teams: list, actions, requestsOpen } = useData()
 
-  const value = React.useMemo<SettingsContextValue>(
-    () => ({
+  const value = React.useMemo<SettingsContextValue>(() => {
+    const teams: Record<Team, TeamInfo> = Object.fromEntries(
+      list.map(({ code, label, color }) => [code, { label, color }])
+    )
+    return {
       teams,
-      teamNames: Object.keys(teams),
+      teamNames: list.map(({ code }) => code),
       teamInfo: (team) => teams[team] ?? unknownTeam,
-      addTeam: (code, label, color) => {
-        setTeams((current) => ({
-          ...current,
-          [code]: { label, color },
-        }))
-        logSetting("Discipline ajoutée", label)
-      },
-      updateTeam: (code, values) =>
-        setTeams((current) => ({
-          ...current,
-          [code]: { ...current[code]!, ...values },
-        })),
-      removeTeam: (code) => {
-        setTeams((current) =>
-          Object.fromEntries(
-            Object.entries(current).filter(([key]) => key !== code)
-          )
+      addTeam: (code, label, color) =>
+        commit(
+          (data) => ({ teams: [...data.teams, { code, label, color }] }),
+          "team_save",
+          { code, label, color },
+          settingHistory("Discipline ajoutée", label)
+        ),
+      updateTeam: (code, values) => {
+        const team = { ...teams[code]!, ...values, code }
+        commit(
+          (data) => ({
+            teams: data.teams.map((other) =>
+              other.code === code ? team : other
+            ),
+          }),
+          "team_save",
+          team,
+          [],
+          { key: `team-${code}` }
         )
-        logSetting("Discipline supprimée", teams[code]?.label ?? code)
       },
+      removeTeam: (code) =>
+        commit(
+          (data) => ({
+            teams: data.teams.filter((other) => other.code !== code),
+          }),
+          "team_remove",
+          { code },
+          settingHistory("Discipline supprimée", teams[code]?.label ?? code)
+        ),
       actions,
-      addAction: (action) => {
-        setActions((current) =>
-          current.includes(action) ? current : [...current, action]
-        )
-        logSetting("Motif ajouté", action)
-      },
-      removeAction: (action) => {
-        setActions((current) => current.filter((item) => item !== action))
-        logSetting("Motif retiré", action)
-      },
+      addAction: (action) =>
+        commit(
+          (data) => ({
+            actions: data.actions.includes(action)
+              ? data.actions
+              : [...data.actions, action],
+          }),
+          "action_add",
+          { name: action },
+          settingHistory("Motif ajouté", action)
+        ),
+      removeAction: (action) =>
+        commit(
+          (data) => ({
+            actions: data.actions.filter((item) => item !== action),
+          }),
+          "action_remove",
+          { name: action },
+          settingHistory("Motif retiré", action)
+        ),
       requestsOpen,
-      setRequestsOpen: (open) => {
-        setRequestsOpen(open)
-        logSetting(
-          open ? "Demandes ouvertes" : "Demandes fermées",
-          "Lien de réservation"
-        )
-      },
-    }),
-    [teams, actions, requestsOpen]
-  )
+      setRequestsOpen: (open) =>
+        commit(
+          () => ({ requestsOpen: open }),
+          "requests_open",
+          { open },
+          settingHistory(
+            open ? "Demandes ouvertes" : "Demandes fermées",
+            "Lien de réservation"
+          )
+        ),
+    }
+  }, [list, actions, requestsOpen])
 
   return <SettingsContext value={value}>{children}</SettingsContext>
 }

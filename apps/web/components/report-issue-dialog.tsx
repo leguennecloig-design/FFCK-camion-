@@ -13,7 +13,7 @@ import type { Truck } from "@/lib/trucks"
 
 /** Signalement saisi par l'admin. Sans camion donné, il le choisit d'abord. */
 export function ReportIssueDialog({ truck }: { truck?: Truck }) {
-  const { trucks, updateTruck } = useTrucks()
+  const { trucks, reportIssue } = useTrucks()
   const today = useToday()
   const [truckId, setTruckId] = React.useState("")
   const target = truck ?? trucks.find(({ id }) => id === truckId)
@@ -57,20 +57,18 @@ export function ReportIssueDialog({ truck }: { truck?: Truck }) {
         target ? {} : { truck: "Choisis un camion." }
       }
       onSubmit={({ text, file }) => {
-        const photo = file("photo")
-        updateTruck(target!.id, {
-          issues: [
-            {
-              date: today!,
-              description: text("description"),
-              author: text("author"),
-              status: "ouvert",
-              photo: photo && URL.createObjectURL(photo),
-              manual: true,
-            },
-            ...target!.issues,
-          ],
-        })
+        reportIssue(
+          target!,
+          {
+            date: today!,
+            description: text("description"),
+            author: text("author"),
+            status: "ouvert",
+            photo: null,
+            manual: true,
+          },
+          file("photo")
+        )
       }}
     >
       {!truck &&

@@ -12,6 +12,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "@workspace/ui": "workspace:*",
     "lucide-react": "^1.94.0",
     "maplibre-gl": "^6.23.0",

@@ -28,7 +28,7 @@ import {
 import { saveMember } from "@/hooks/use-member"
 import {
   findAccess,
-  mainAdmin,
+  mainAdminId,
   profileNames,
   profiles,
   type Access,
@@ -259,7 +259,7 @@ export function AccessPanel() {
         )}
         <ul className="mt-2">
           {shown.map((access) => {
-            const main = access.id === mainAdmin.id
+            const main = access.id === mainAdminId
             return (
               <li
                 key={access.id}

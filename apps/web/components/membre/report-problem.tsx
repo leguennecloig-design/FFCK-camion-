@@ -97,7 +97,7 @@ export function ReportProblem({
   onNameChange: (name: string) => void
 }) {
   const today = useToday()!
-  const { updateTruck } = useTrucks()
+  const { reportIssue } = useTrucks()
   const [open, setOpen] = React.useState(false)
   const [sent, setSent] = React.useState(false)
   const [askName, setAskName] = React.useState(false)
@@ -167,21 +167,17 @@ export function ReportProblem({
               return
             }
             const photo = data.get("photo")
-            updateTruck(truck.id, {
-              issues: [
-                {
-                  date: today,
-                  description: `${data.get("kind")} : ${description}`,
-                  author,
-                  status: "ouvert",
-                  photo:
-                    photo instanceof File && photo.size > 0
-                      ? URL.createObjectURL(photo)
-                      : null,
-                },
-                ...truck.issues,
-              ],
-            })
+            reportIssue(
+              truck,
+              {
+                date: today,
+                description: `${data.get("kind")} : ${description}`,
+                author,
+                status: "ouvert",
+                photo: null,
+              },
+              photo instanceof File && photo.size > 0 ? photo : null
+            )
             saveDriverName(author)
             setSent(true)
             setOpen(false)

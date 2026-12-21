@@ -8,13 +8,8 @@ export type Access = {
   profile: Profile
 }
 
-/** Le chef des camions : admin dès le départ, impossible à retirer. Son nom et son e-mail se changent ici. */
-export const mainAdmin: Access = {
-  id: "admin-principal",
-  name: "Chef des camions",
-  email: "chef.camions@example.com",
-  profile: "admin",
-}
+/** Le chef des camions : impossible à retirer. Son e-mail reste dans la base, jamais dans le code. */
+export const mainAdminId = "admin-principal"
 
 export const profiles: Record<Profile, { label: string; description: string }> =
   {

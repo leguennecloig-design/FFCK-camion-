@@ -8,6 +8,10 @@ export const truckModels = {
   trafic: { label: "Renault Trafic", image: "/modeles/trafic.webp" },
   ducato: { label: "Fiat Ducato", image: "/modeles/ducato.webp" },
   tourneo: { label: "Ford Tourneo", image: "/modeles/tourneo.webp" },
+  // Pas encore de photo de ces modèles : on montre le véhicule le plus proche.
+  sprinter: { label: "Mercedes Sprinter", image: "/modeles/master.webp" },
+  daily: { label: "Iveco Daily", image: "/modeles/master.webp" },
+  verso: { label: "Toyota Proace Verso", image: "/modeles/trafic.webp" },
 } as const
 
 export type TruckModel = keyof typeof truckModels
@@ -48,6 +52,8 @@ export type Trip = {
 }
 
 export type Service = {
+  /** Donné à l'enregistrement. */
+  id?: string
   date: string
   label: string
   mileage: number
@@ -55,6 +61,8 @@ export type Service = {
 }
 
 export type Issue = {
+  /** Donné à l'enregistrement. */
+  id?: string
   date: string
   description: string
   author: string
@@ -76,7 +84,13 @@ export const issueLabels: Record<IssueStatus, string> = {
 }
 
 /** Période où le camion ne peut pas rouler : CT, révision, panne… */
-export type Downtime = { from: string; to: string; reason: string }
+export type Downtime = {
+  /** Donné à l'enregistrement. */
+  id?: string
+  from: string
+  to: string
+  reason: string
+}
 
 export const documentTypes = [
   "Carte grise",

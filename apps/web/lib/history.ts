@@ -1,4 +1,3 @@
-import { exampleReservations, exampleTrucks } from "@/lib/example-data"
 import { formatDate, formatKm, formatPeriod } from "@/lib/format"
 import type { Reservation } from "@/lib/reservations"
 import {
@@ -205,62 +204,3 @@ export function truckEvents(
 
   return events.map((event) => ({ ...event, truckIds: [before.id] }))
 }
-
-function past(
-  id: string,
-  event: HistoryEvent,
-  date: string,
-  time: string | null,
-  actor: string,
-  truckIds: string[]
-): HistoryEntry {
-  return { ...event, id, date, time, actor, truckIds }
-}
-
-/** Ce que les données d'exemple racontent déjà : trajets, signalements et demandes. */
-export const exampleHistory: HistoryEntry[] = [
-  ...exampleTrucks.flatMap((truck) => [
-    ...truck.trips.flatMap((trip) => [
-      past(
-        `${truck.id}-${trip.id}-depart`,
-        departure(trip),
-        trip.from,
-        trip.startTime,
-        trip.driver,
-        [truck.id]
-      ),
-      ...(trip.endKm === null
-        ? []
-        : [
-            past(
-              `${truck.id}-${trip.id}-retour`,
-              arrival(trip),
-              trip.to,
-              trip.endTime,
-              trip.driver,
-              [truck.id]
-            ),
-          ]),
-    ]),
-    ...truck.issues.map((issue, index) =>
-      past(
-        `${truck.id}-probleme-${index}`,
-        report(issue),
-        issue.date,
-        null,
-        issue.author,
-        [truck.id]
-      )
-    ),
-  ]),
-  ...exampleReservations.map((reservation) =>
-    past(
-      `${reservation.id}-demande`,
-      reservationEvent("Demande envoyée", reservation),
-      reservation.requestedOn,
-      null,
-      reservation.requester,
-      reservation.truckIds
-    )
-  ),
-]

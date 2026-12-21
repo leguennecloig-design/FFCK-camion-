@@ -5,6 +5,7 @@ import "@workspace/ui/globals.css"
 import { TooltipProvider } from "@workspace/ui/components/tooltip"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { DataGate } from "@/components/data-gate"
 import { ReservationsProvider } from "@/components/reservations-provider"
 import { SettingsProvider } from "@/components/settings-provider"
 import { ThemeProvider } from "@/components/theme-provider"
@@ -37,11 +38,13 @@ export default function RootLayout({
         <ThemeProvider forcedTheme="light">
           <TooltipProvider>
             {/* Données partagées par l'espace admin et l'espace membre. */}
-            <TrucksProvider>
-              <ReservationsProvider>
-                <SettingsProvider>{children}</SettingsProvider>
-              </ReservationsProvider>
-            </TrucksProvider>
+            <DataGate>
+              <TrucksProvider>
+                <ReservationsProvider>
+                  <SettingsProvider>{children}</SettingsProvider>
+                </ReservationsProvider>
+              </TrucksProvider>
+            </DataGate>
           </TooltipProvider>
         </ThemeProvider>
       </body>
