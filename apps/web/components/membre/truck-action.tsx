@@ -21,6 +21,7 @@ import { cn } from "@workspace/ui/lib/utils"
 import { FormField } from "@/components/form-fields"
 import { LicensePlate } from "@/components/license-plate"
 import { BigButton } from "@/components/membre/big-button"
+import { CharterDialog } from "@/components/membre/charter-dialog"
 import { DriverNameField } from "@/components/membre/driver-name-field"
 import { ReportProblem } from "@/components/membre/report-problem"
 import { ChoiceChips, Step } from "@/components/membre/request-form"
@@ -329,6 +330,7 @@ function TakeForm({
   >("à vérifier")
   const [km, setKm] = React.useState("")
   const [askLower, setAskLower] = React.useState(false)
+  const [askCharter, setAskCharter] = React.useState(false)
   const [errors, setErrors] = React.useState<
     Partial<Record<"reason" | "name" | "km", string>>
   >({})
@@ -348,9 +350,11 @@ function TakeForm({
   const clear = (field: keyof typeof errors) =>
     setErrors((current) => ({ ...current, [field]: undefined }))
 
-  function leave(lowerConfirmed: boolean) {
-    const startKm = reading === "bon" ? truck.mileage : typed
-    const action = reason.trim()
+  const startKm = reading === "bon" ? truck.mileage : typed
+  const action = reason.trim()
+
+  /** Vérifie la saisie, puis fait lire la charte. */
+  function check(lowerConfirmed: boolean) {
     const next: typeof errors = {}
     if (!reservation && !action)
       next.reason = "Indique pourquoi tu prends le camion."
@@ -369,7 +373,11 @@ function TakeForm({
       setAskLower(true)
       return
     }
+    setAskCharter(true)
+  }
 
+  function leave() {
+    if (startKm === null) return
     const driver = name.trim()
     updateTruck(truck.id, {
       status: "pris",
@@ -409,7 +417,7 @@ function TakeForm({
       className="grid gap-7"
       onSubmit={(event) => {
         event.preventDefault()
-        leave(false)
+        check(false)
       }}
     >
       <div className="flex items-start justify-between gap-3 rounded-xl bg-stage px-4 py-3 text-[0.9375rem]">
@@ -605,13 +613,18 @@ function TakeForm({
             </span>{" "}
             Le compteur affiche bien {formatKm(typed)} km ?
           </p>
-          <BigButton type="button" onClick={() => leave(true)}>
+          <BigButton type="button" onClick={() => check(true)}>
             Oui, prendre le camion
           </BigButton>
         </div>
       ) : (
         <BigButton type="submit">Prendre le camion</BigButton>
       )}
+      <CharterDialog
+        open={askCharter}
+        onOpenChange={setAskCharter}
+        onAccept={leave}
+      />
     </form>
   )
 }
