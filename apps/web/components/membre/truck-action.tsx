@@ -7,6 +7,7 @@ import {
   ChevronRight,
   LocateFixed,
   Truck as TruckIcon,
+  Undo2,
   UserRound,
   Wrench,
 } from "lucide-react"
@@ -36,6 +37,7 @@ import {
 } from "@/hooks/use-member"
 import { useToday } from "@/hooks/use-today"
 import { addDays, formatDate, formatKm, formatPeriod } from "@/lib/format"
+import { createId } from "@/lib/id"
 import { nowTime } from "@/lib/member"
 import type { Coordinates } from "@/lib/places"
 import { findReservationTrip, type Reservation } from "@/lib/reservations"
@@ -44,6 +46,7 @@ import {
   findDowntime,
   tripTitle,
   truckModels,
+  type Trip,
   type Truck,
 } from "@/lib/trucks"
 
@@ -155,25 +158,47 @@ function ReservationCard({ reservation }: { reservation: Reservation }) {
   )
 }
 
-type Mode = "sans réservation" | "avec réservation"
+type Mode = "sans réservation" | "avec réservation" | "retour"
 
-/** Premier écran après le scan : avec ou sans réservation. */
+/** Premier écran après le scan, quel que soit l'état du camion. */
 function ChooseMode({
+  trip,
+  immobilized,
   reservations,
   onChoose,
 }: {
+  /** Trajet en cours : le camion doit d'abord être rendu. */
+  trip: Trip | undefined
+  immobilized: boolean
   /** Réservations du camion pas encore parties. */
   reservations: Reservation[]
   onChoose: (mode: Mode) => void
 }) {
   const [first] = reservations
-  const choices = [
+  const unavailable = Boolean(trip) || immobilized
+  const choices: {
+    mode: Mode
+    icon: typeof TruckIcon
+    title: string
+    detail: string
+    disabled?: boolean
+  }[] = [
+    ...(trip
+      ? [
+          {
+            mode: "retour" as const,
+            icon: Undo2,
+            title: "Rendre le camion",
+            detail: `${trip.driver}, ${tripTitle(trip)}`,
+          },
+        ]
+      : []),
     {
       mode: "sans réservation",
       icon: TruckIcon,
       title: "Conduire sans réservation",
       detail: "Petite course, stage…",
-      disabled: false,
+      disabled: unavailable,
     },
     {
       mode: "avec réservation",
@@ -185,9 +210,9 @@ function ChooseMode({
           : first
             ? `${first.action} à ${first.place}, ${formatPeriod(first.from, first.to)}`
             : "Aucune réservation",
-      disabled: !first,
+      disabled: unavailable || !first,
     },
-  ] as const
+  ]
 
   return (
     <div className="grid gap-3">
@@ -361,7 +386,7 @@ function TakeForm({
       mileage: startKm,
       trips: [
         {
-          id: crypto.randomUUID(),
+          id: createId(),
           driver,
           driverEmail: member?.name === driver ? member.email : undefined,
           reservationId: reservation?.id,
@@ -616,10 +641,13 @@ function TakeForm({
 function ReturnForm({
   truck,
   report,
+  onBack,
   onDone,
 }: {
   truck: Truck
   report: React.ReactNode
+  /** Revenir au premier choix. */
+  onBack: () => void
   onDone: (text: string) => void
 }) {
   const today = useToday()!
@@ -751,7 +779,17 @@ function ReturnForm({
         {report}
       </Step>
 
-      <BigButton type="submit">Rendre le camion</BigButton>
+      <div className="grid gap-3">
+        <BigButton type="submit">Rendre le camion</BigButton>
+        <Button
+          type="button"
+          variant="ghost"
+          className="h-11 text-[0.9375rem] text-primary"
+          onClick={onBack}
+        >
+          Retour
+        </Button>
+      </div>
     </form>
   )
 }
@@ -801,6 +839,7 @@ export function TruckAction({ id }: { id: string }) {
 
   const trip = findCurrentTrip(truck)
   const downtime = findDowntime(truck, today)
+  const immobilized = truck.status === "maintenance" || Boolean(downtime)
   // Réservations acceptées pour ce camion, quel que soit le demandeur, et pas encore parties.
   const upcoming = reservations
     .filter(
@@ -825,33 +864,42 @@ export function TruckAction({ id }: { id: string }) {
   }
 
   let body: React.ReactNode
-  if (trip) {
+  if (trip && mode === "retour") {
     body = (
       <ReturnForm
         key={trip.id}
         truck={truck}
         report={report}
+        onBack={restart}
         onDone={finish("Camion rendu", false)}
       />
     )
-  } else if (truck.status === "maintenance" || downtime) {
+  } else if (trip || immobilized || !mode) {
     body = (
-      <p className="flex items-start gap-3 rounded-xl bg-status-service-soft px-4 py-3 text-[0.9375rem] text-status-service">
-        <Wrench aria-hidden className="mt-0.5 size-5 shrink-0" />
-        <span>
-          <span className="font-semibold">
-            Camion immobilisé, ne le prends pas
-          </span>
-          {downtime && (
-            <span className="block">
-              {downtime.reason}, jusqu’au {formatDate(downtime.to)}
+      <div className="grid gap-4">
+        {immobilized && !trip && (
+          <p className="flex items-start gap-3 rounded-xl bg-status-service-soft px-4 py-3 text-[0.9375rem] text-status-service">
+            <Wrench aria-hidden className="mt-0.5 size-5 shrink-0" />
+            <span>
+              <span className="font-semibold">
+                Camion immobilisé, ne le prends pas
+              </span>
+              {downtime && (
+                <span className="block">
+                  {downtime.reason}, jusqu’au {formatDate(downtime.to)}
+                </span>
+              )}
             </span>
-          )}
-        </span>
-      </p>
+          </p>
+        )}
+        <ChooseMode
+          trip={trip}
+          immobilized={immobilized}
+          reservations={upcoming}
+          onChoose={setMode}
+        />
+      </div>
     )
-  } else if (!mode) {
-    body = <ChooseMode reservations={upcoming} onChoose={setMode} />
   } else if (mode === "avec réservation" && upcoming.length > 0 && !chosen) {
     body = (
       <ChooseReservation

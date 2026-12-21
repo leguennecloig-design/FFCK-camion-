@@ -14,6 +14,7 @@ import {
 } from "@workspace/ui/components/dialog"
 
 import { Tilt } from "@/components/tilt"
+import { appUrl } from "@/lib/app-url"
 import { truckModels, type Truck } from "@/lib/trucks"
 
 const BLUE = "#1d3e94"
@@ -191,7 +192,7 @@ function Sticker({
 
 function Label({ truck }: { truck: Truck }) {
   const sticker = React.useRef<SVGSVGElement>(null)
-  const url = `${window.location.origin}/membre/camion/${truck.id}`
+  const url = appUrl(`/membre/camion/${truck.id}`)
 
   return (
     <>

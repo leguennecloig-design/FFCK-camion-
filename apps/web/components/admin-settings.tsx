@@ -14,6 +14,7 @@ import { FormField } from "@/components/form-fields"
 import { useReservations } from "@/components/reservations-provider"
 import { useSettings } from "@/components/settings-provider"
 import { useTrucks } from "@/components/trucks-provider"
+import { appUrl } from "@/lib/app-url"
 
 /** Couleurs proposées : celles du calendrier, puis quelques autres. Pas de rouge, réservé aux alertes. */
 const palette = [
@@ -93,7 +94,7 @@ function BookingLink() {
   const [canShare, setCanShare] = React.useState(false)
 
   React.useEffect(() => {
-    setUrl(`${window.location.origin}/membre/demande`)
+    setUrl(appUrl("/membre/demande"))
     setCanShare("share" in navigator)
   }, [])
 

@@ -3,6 +3,7 @@
 import * as React from "react"
 
 import { exampleTrailers, exampleTrucks } from "@/lib/example-data"
+import { createId } from "@/lib/id"
 import type { Trailer } from "@/lib/trailers"
 import { createTruck, type Truck, type TruckValues } from "@/lib/trucks"
 
@@ -26,7 +27,7 @@ export function TrucksProvider({ children }: { children: React.ReactNode }) {
       trucks,
       trailers,
       addTruck: (values: TruckValues) => {
-        const truck = createTruck(crypto.randomUUID(), values)
+        const truck = createTruck(createId(), values)
         setTrucks((current) => [...current, truck])
         return truck
       },
@@ -37,10 +38,7 @@ export function TrucksProvider({ children }: { children: React.ReactNode }) {
           )
         ),
       addTrailer: (values: Omit<Trailer, "id">) =>
-        setTrailers((current) => [
-          ...current,
-          { ...values, id: crypto.randomUUID() },
-        ]),
+        setTrailers((current) => [...current, { ...values, id: createId() }]),
     }),
     [trucks, trailers]
   )
