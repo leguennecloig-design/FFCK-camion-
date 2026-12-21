@@ -5,6 +5,7 @@ import Link from "next/link"
 
 import { Button } from "@workspace/ui/components/button"
 
+import { CancelReservation } from "@/components/cancel-reservation"
 import { DateTile } from "@/components/date-tile"
 import { LicensePlate } from "@/components/license-plate"
 import { useReservations } from "@/components/reservations-provider"
@@ -254,6 +255,10 @@ export function MemberHome() {
                         {item.refusalReason}
                       </p>
                     )}
+                    <CancelReservation
+                      reservation={item}
+                      className="mt-2.5 h-11 px-4"
+                    />
                   </div>
                 </li>
               )

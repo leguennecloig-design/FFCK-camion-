@@ -14,6 +14,7 @@ type ReservationsContextValue = {
   accept: (id: string, truckIds: string[], trailerIds: string[]) => void
   refuse: (id: string, reason: string) => void
   reopen: (id: string) => void
+  cancel: (id: string) => void
   /** Renvoie l'identifiant de la nouvelle réservation. */
   add: (reservation: Omit<Reservation, "id">) => string
 }
@@ -78,6 +79,25 @@ export function ReservationsProvider({
           {},
           "Réservation remise en attente"
         ),
+      cancel: (id: string) => {
+        const before = reservations.find((reservation) => reservation.id === id)
+        if (!before) return
+        commit(
+          (data) => ({
+            reservations: data.reservations.filter((other) => other.id !== id),
+          }),
+          "reservation_cancel",
+          { id },
+          toHistory(
+            reservationEvent(
+              before.status === "acceptée"
+                ? "Réservation annulée"
+                : "Demande annulée",
+              before
+            )
+          )
+        )
+      },
       add: (values: Omit<Reservation, "id">) => {
         const reservation = { ...values, id: createId() }
         commit(

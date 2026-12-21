@@ -9,16 +9,12 @@ import * as React from "react"
 import { Button } from "@workspace/ui/components/button"
 
 import { useTrucks } from "@/components/trucks-provider"
+import { createQrReader } from "@/lib/qr-reader"
 import { truckModels } from "@/lib/trucks"
-
-type Detector = {
-  detect: (source: HTMLVideoElement) => Promise<{ rawValue: string }[]>
-}
-type DetectorClass = new (options: { formats: string[] }) => Detector
 
 const CODE = /\/membre\/camion\/([^/?#]+)/
 
-/** Lecture du QR code avec la caméra, quand le navigateur sait le faire ; sinon, choix du camion dans la liste. */
+/** Lecture du QR code avec la caméra, ou choix du camion dans la liste. */
 export function Scanner() {
   const router = useRouter()
   const { trucks } = useTrucks()
@@ -29,21 +25,21 @@ export function Scanner() {
 
   React.useEffect(() => {
     if (state !== "starting") return
-    const Barcode = (window as unknown as { BarcodeDetector?: DetectorClass })
-      .BarcodeDetector
-    if (!Barcode || !navigator.mediaDevices?.getUserMedia) {
+    if (!navigator.mediaDevices?.getUserMedia) {
       setState("unsupported")
       return
     }
     let stream: MediaStream | null = null
     let frame = 0
     let stopped = false
-    const detector = new Barcode({ formats: ["qr_code"] })
 
     navigator.mediaDevices
       .getUserMedia({ video: { facingMode: "environment" } })
       .then(async (media) => {
         stream = media
+        // Quitté pendant la demande d'autorisation : la caméra ne reste pas allumée.
+        if (stopped) media.getTracks().forEach((track) => track.stop())
+        const detector = await createQrReader()
         if (stopped || !video.current) return
         video.current.srcObject = media
         await video.current.play()

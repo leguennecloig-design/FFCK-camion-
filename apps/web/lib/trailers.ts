@@ -8,6 +8,8 @@ export type Trailer = {
   /** Nombre de bateaux. */
   capacity: number | null
   referent: string | null
+  /** Retirée de la flotte, sans être effacée. */
+  archived?: true
 }
 
 /** Remorque à bateaux vue de profil, détourée. */

@@ -16,6 +16,7 @@ import { LicensePlate } from "@/components/license-plate"
 import { PageTitle } from "@/components/page-title"
 import { NewReservationDialog } from "@/components/new-reservation-dialog"
 import { QrCodeDialog } from "@/components/qr-code-dialog"
+import { RemoveVehicle } from "@/components/remove-vehicle"
 import { ReportIssueDialog } from "@/components/report-issue-dialog"
 import { ToneBadge, TruckStatusBadge } from "@/components/status-badge"
 import { TeamLabel } from "@/components/team-swatch"
@@ -640,6 +641,7 @@ export function TruckDetail({ id }: { id: string }) {
           />
           <QrCodeDialog truck={truck} />
           <EditTruckDialog truck={truck} />
+          <RemoveVehicle vehicle={truck} kind="camion" />
         </div>
       </div>
       <Summary truck={truck} />

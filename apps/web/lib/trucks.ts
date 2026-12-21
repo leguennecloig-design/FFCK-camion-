@@ -132,6 +132,8 @@ export type Truck = {
   issues: Issue[]
   downtimes: Downtime[]
   documents: TruckDocument[]
+  /** Retiré de la flotte : son carnet de bord et ses statistiques restent. */
+  archived?: true
 }
 
 /** « Stage à Pau », ou « Petite course » sans destination. */

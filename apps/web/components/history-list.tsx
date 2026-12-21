@@ -75,7 +75,7 @@ function sortEntries(entries: HistoryEntry[]) {
 export function HistoryList() {
   const today = useToday()
   const entries = useHistory()
-  const { trucks } = useTrucks()
+  const { allTrucks: trucks } = useTrucks()
   const [kind, setKind] = React.useState<HistoryKind | "tout">("tout")
   const [truckId, setTruckId] = React.useState("")
   const [query, setQuery] = React.useState("")

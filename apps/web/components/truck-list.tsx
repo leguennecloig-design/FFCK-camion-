@@ -1,6 +1,6 @@
 "use client"
 
-import { MapPin, Plus } from "lucide-react"
+import { MapPin, Pencil, Plus } from "lucide-react"
 import * as React from "react"
 
 import { Button } from "@workspace/ui/components/button"
@@ -11,6 +11,7 @@ import { FormDialog } from "@/components/form-dialog"
 import { SiteFilter } from "@/components/form-fields"
 import { LicensePlate } from "@/components/license-plate"
 import { PageTitle } from "@/components/page-title"
+import { RemoveVehicle } from "@/components/remove-vehicle"
 import { useReservations } from "@/components/reservations-provider"
 import { ToneBadge } from "@/components/status-badge"
 import { Tilt } from "@/components/tilt"
@@ -24,12 +25,70 @@ import { findConflict, getBookings } from "@/lib/reservations"
 import { trailerImage, type Trailer } from "@/lib/trailers"
 import { sites, type Site } from "@/lib/trucks"
 
-function AddTrailerDialog() {
-  const { addTrailer } = useTrucks()
+/** Le même formulaire pour ajouter une remorque et pour la modifier. */
+function TrailerDialog({
+  trailer,
+  trigger,
+}: {
+  trailer?: Trailer
+  trigger: React.ReactElement
+}) {
+  const { addTrailer, updateTrailer } = useTrucks()
   return (
     <FormDialog
-      title="Ajouter une remorque"
-      submitLabel="Ajouter la remorque"
+      title={trailer ? `Modifier ${trailer.name}` : "Ajouter une remorque"}
+      submitLabel={trailer ? "Enregistrer" : "Ajouter la remorque"}
+      trigger={trigger}
+      fields={[
+        {
+          name: "name",
+          label: "Nom de la remorque",
+          required: "Donne un nom à la remorque.",
+          defaultValue: trailer?.name,
+          wide: true,
+        },
+        {
+          name: "site",
+          label: "Site",
+          type: "select",
+          options: sites,
+          defaultValue: trailer?.site,
+        },
+        {
+          name: "plate",
+          label: "Plaque (facultatif)",
+          defaultValue: trailer?.plate ?? undefined,
+        },
+        {
+          name: "capacity",
+          label: "Nombre de bateaux (facultatif)",
+          type: "number",
+          defaultValue: trailer?.capacity?.toString(),
+        },
+        {
+          name: "referent",
+          label: "Référent (facultatif)",
+          defaultValue: trailer?.referent ?? undefined,
+        },
+      ]}
+      onSubmit={({ text, number }) => {
+        const values = {
+          name: text("name"),
+          site: text("site") as Site,
+          plate: text("plate").toUpperCase() || null,
+          capacity: number("capacity"),
+          referent: text("referent") || null,
+        }
+        if (trailer) updateTrailer({ ...trailer, ...values })
+        else addTrailer(values)
+      }}
+    />
+  )
+}
+
+function AddTrailerDialog() {
+  return (
+    <TrailerDialog
       trigger={
         <Button className="h-10 px-3.5">
           <Plus
@@ -39,32 +98,48 @@ function AddTrailerDialog() {
           Ajouter une remorque
         </Button>
       }
-      fields={[
-        {
-          name: "name",
-          label: "Nom de la remorque",
-          required: "Donne un nom à la remorque.",
-          wide: true,
-        },
-        { name: "site", label: "Site", type: "select", options: sites },
-        { name: "plate", label: "Plaque (facultatif)" },
-        {
-          name: "capacity",
-          label: "Nombre de bateaux (facultatif)",
-          type: "number",
-        },
-        { name: "referent", label: "Référent (facultatif)" },
-      ]}
-      onSubmit={({ text, number }) =>
-        addTrailer({
-          name: text("name"),
-          site: text("site") as Site,
-          plate: text("plate").toUpperCase() || null,
-          capacity: number("capacity"),
-          referent: text("referent") || null,
-        })
-      }
     />
+  )
+}
+
+/** Véhicules retirés de la flotte, à remettre si c'était une erreur. */
+function RemovedVehicles<T extends { id: string; name: string; site: Site }>({
+  title,
+  items,
+  onRestore,
+}: {
+  title: string
+  items: T[]
+  onRestore: (item: T) => void
+}) {
+  if (items.length === 0) return null
+  return (
+    <section className="mt-10">
+      <h2 className="font-bold tracking-tight">
+        {title} ({items.length})
+      </h2>
+      <ul className="mt-2">
+        {items.map((item) => (
+          <li
+            key={item.id}
+            className="flex items-center justify-between gap-3 border-b py-3 last:border-0"
+          >
+            <span className="min-w-0 truncate">
+              <span className="font-semibold">{item.name}</span>
+              <span className="text-muted-foreground">, {item.site}</span>
+            </span>
+            <Button
+              variant="outline"
+              className="h-10 px-3.5"
+              aria-label={`Remettre ${item.name}`}
+              onClick={() => onRestore(item)}
+            >
+              Remettre
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </section>
   )
 }
 
@@ -137,6 +212,18 @@ function TrailerCard({ trailer }: { trailer: Trailer }) {
               {trailer.referent && `, ${trailer.referent}`}
             </span>
           </p>
+          <div className="mt-4 flex flex-wrap gap-2">
+            <TrailerDialog
+              trailer={trailer}
+              trigger={
+                <Button variant="outline" className="h-10 px-3.5">
+                  <Pencil aria-hidden />
+                  Modifier
+                </Button>
+              }
+            />
+            <RemoveVehicle vehicle={trailer} kind="remorque" />
+          </div>
         </div>
       </article>
     </Tilt>
@@ -144,7 +231,14 @@ function TrailerCard({ trailer }: { trailer: Trailer }) {
 }
 
 export function TruckList() {
-  const { trucks, trailers } = useTrucks()
+  const {
+    trucks,
+    trailers,
+    allTrucks,
+    removedTrailers,
+    archiveTruck,
+    archiveTrailer,
+  } = useTrucks()
   const [tab, setTab] = React.useState("camions")
   const [site, setSite] = React.useState<Site | null>(null)
   const inSite = (item: { site: Site }) => !site || item.site === site
@@ -180,6 +274,11 @@ export function TruckList() {
               Aucun camion sur ce site.
             </p>
           )}
+          <RemovedVehicles
+            title="Camions retirés"
+            items={allTrucks.filter((truck) => truck.archived)}
+            onRestore={(truck) => archiveTruck(truck, false)}
+          />
         </TabsContent>
         <TabsContent value="remorques">
           <ul className="grid gap-5 sm:grid-cols-2 md:grid-cols-1 lg:grid-cols-2 xl:grid-cols-3">
@@ -194,6 +293,11 @@ export function TruckList() {
               Aucune remorque sur ce site.
             </p>
           )}
+          <RemovedVehicles
+            title="Remorques retirées"
+            items={removedTrailers}
+            onRestore={(trailer) => archiveTrailer(trailer, false)}
+          />
         </TabsContent>
       </Tabs>
     </>

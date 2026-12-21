@@ -21,6 +21,7 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   title: { default: "FFCK Camions", template: "%s · FFCK Camions" },
   description: "Gestion des camions de la FFCK",
+  appleWebApp: { capable: true, title: "Camions" },
 }
 
 export default function RootLayout({

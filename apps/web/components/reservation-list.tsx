@@ -19,6 +19,7 @@ import { Tabs, TabsContent } from "@workspace/ui/components/tabs"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { AppTabsList, AppTabsTrigger } from "@/components/app-tabs"
+import { CancelReservation } from "@/components/cancel-reservation"
 import { DateTile } from "@/components/date-tile"
 import { DisclosureRow } from "@/components/disclosure"
 import { FormField, Textarea } from "@/components/form-fields"
@@ -402,6 +403,8 @@ function HandledReservation({
   const { trucks, trailers } = useTrucks()
   const { reopen } = useReservations()
   const person = usePerson()
+  const own =
+    person && (reservation.author?.email ?? reservation.email) === person.email
   return (
     <ReservationRow
       reservation={reservation}
@@ -411,17 +414,25 @@ function HandledReservation({
         reservation.trailerIds.includes(id)
       )}
     >
-      {person && canManage(person.profile) && (
-        <Button
-          variant="outline"
-          className="h-10 w-fit px-4"
-          onClick={() => {
-            reopen(reservation.id)
-            onDone("Demande remise en attente.")
-          }}
-        >
-          Remettre en attente
-        </Button>
+      {person && (canManage(person.profile) || own) && (
+        <div className="flex flex-wrap gap-2">
+          {canManage(person.profile) && (
+            <Button
+              variant="outline"
+              className="h-10 w-fit px-4"
+              onClick={() => {
+                reopen(reservation.id)
+                onDone("Demande remise en attente.")
+              }}
+            >
+              Remettre en attente
+            </Button>
+          )}
+          <CancelReservation
+            reservation={reservation}
+            onDone={() => onDone("Réservation annulée.")}
+          />
+        </div>
       )}
     </ReservationRow>
   )

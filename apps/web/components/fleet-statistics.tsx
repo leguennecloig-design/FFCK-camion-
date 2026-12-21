@@ -202,7 +202,7 @@ function Ranking({ items }: { items: Ranked[] }) {
 }
 
 export function FleetStatistics() {
-  const { trucks } = useTrucks()
+  const { allTrucks: trucks } = useTrucks()
   const { teamInfo } = useSettings()
   const today = useToday()
   const [ranking, setRanking] = React.useState("camion")
@@ -235,6 +235,10 @@ export function FleetStatistics() {
     km: total(done.filter((trip) => trip.month === month.key)).km,
   }))
   const truckRanking = trucks
+    .filter(
+      ({ id, archived }) =>
+        !archived || done.some(({ truckId }) => truckId === id)
+    )
     .map((truck) => ({
       key: truck.id,
       label: truck.name,
