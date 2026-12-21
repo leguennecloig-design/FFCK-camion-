@@ -75,9 +75,6 @@ export function Scanner() {
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
         Scanner le camion
       </h1>
-      <p className="mt-1 text-[0.9375rem] text-muted-foreground">
-        Vise le QR code collé dans la cabine, au départ et au retour.
-      </p>
 
       <div className="relative mt-5 aspect-square overflow-hidden rounded-2xl bg-[#0f1b33]">
         <video
@@ -113,11 +110,7 @@ export function Scanner() {
               </Button>
             ) : (
               <p className="text-[0.9375rem] leading-relaxed text-white/90">
-                {state === "denied"
-                  ? "La caméra n’est pas autorisée. "
-                  : "Ce navigateur ne lit pas les QR codes. "}
-                Ouvre l’appareil photo du téléphone et vise le QR code : le lien
-                s’ouvre directement.
+                Caméra indisponible. Utilise l’appareil photo du téléphone.
               </p>
             )}
           </div>

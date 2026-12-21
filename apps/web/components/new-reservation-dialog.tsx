@@ -209,9 +209,6 @@ export function NewReservationDialog({
               <DialogTitle className="text-xl font-bold tracking-tight">
                 Nouvelle réservation
               </DialogTitle>
-              <DialogDescription>
-                Elle est acceptée tout de suite et apparaît dans le calendrier.
-              </DialogDescription>
             </DialogHeader>
             <form
               ref={form}

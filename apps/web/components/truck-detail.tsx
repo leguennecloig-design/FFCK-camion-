@@ -342,7 +342,6 @@ function Maintenance({ truck }: { truck: Truck }) {
         />
         <FormDialog
           title="Immobiliser le camion"
-          description="Le camion ne pourra pas être réservé sur ces dates."
           submitLabel="Immobiliser"
           trigger={
             <Button variant="outline" className="h-10 px-3.5">

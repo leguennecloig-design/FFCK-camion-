@@ -96,10 +96,6 @@ export function FleetMapView() {
             />
           ))}
         </ul>
-        <p className="mt-4 text-sm text-muted-foreground">
-          Un camion pris est placé sur sa destination, les autres là où ils ont
-          été rendus.
-        </p>
       </div>
       <div
         ref={mapRef}

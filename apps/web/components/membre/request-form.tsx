@@ -172,8 +172,7 @@ export function RequestForm() {
         </span>
         <h1 className="text-2xl font-bold tracking-tight">Demande envoyée</h1>
         <p className="max-w-xs text-[0.9375rem] text-muted-foreground">
-          {sent}. Le chef des camions va la regarder, tu verras sa réponse sur
-          ton accueil.
+          {sent}
         </p>
         <Button
           nativeButton={false}
@@ -191,9 +190,6 @@ export function RequestForm() {
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
         Demander un camion
       </h1>
-      <p className="mt-1 text-[0.9375rem] text-muted-foreground">
-        Le chef des camions valide ta demande.
-      </p>
       <form
         ref={form}
         noValidate
@@ -282,15 +278,12 @@ export function RequestForm() {
           </FormField>
         </Step>
 
-        <Step number={3} title="Quel camion ?">
-          <p className="-mt-1 text-sm text-muted-foreground">
-            Facultatif : le chef des camions peut en choisir un autre.
-          </p>
+        <Step number={3} title="Quel camion ? (facultatif)">
           <VehiclePicker
             label="Camion souhaité"
             name="truck"
             noneLabel="Peu importe"
-            noneNote="Le chef choisit"
+            noneNote=""
             noneIcon={
               <Shuffle
                 aria-hidden

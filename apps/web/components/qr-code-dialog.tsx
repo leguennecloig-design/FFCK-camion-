@@ -8,7 +8,6 @@ import { Button } from "@workspace/ui/components/button"
 import {
   Dialog,
   DialogContent,
-  DialogDescription,
   DialogHeader,
   DialogTitle,
   DialogTrigger,
@@ -82,10 +81,6 @@ export function QrCodeDialog({ truck }: { truck: Truck }) {
           <DialogTitle className="text-xl font-bold tracking-tight">
             QR code du camion
           </DialogTitle>
-          <DialogDescription>
-            À coller dans la cabine. Le membre le scanne pour prendre ou rendre
-            le camion.
-          </DialogDescription>
         </DialogHeader>
         <Label truck={truck} />
       </DialogContent>

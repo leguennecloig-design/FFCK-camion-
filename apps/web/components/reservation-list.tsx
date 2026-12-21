@@ -204,9 +204,7 @@ function RefuseDialog({
           <FormField
             name="reason"
             label="Motif du refus"
-            error={
-              error ? "Indique un motif, le demandeur le verra." : undefined
-            }
+            error={error ? "Indique un motif." : undefined}
           >
             {(control) => (
               <Textarea {...control} onChange={() => setError(false)} />
@@ -344,11 +342,6 @@ function PendingReservation({
             Accepter
           </Button>
         </div>
-        {!truck && (
-          <p className="text-sm text-muted-foreground">
-            Choisis un camion libre pour pouvoir accepter.
-          </p>
-        )}
       </div>
     </ReservationRow>
   )

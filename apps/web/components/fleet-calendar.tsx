@@ -601,8 +601,8 @@ function Planning({ today }: { today: string }) {
       <div
         aria-live="polite"
         className={cn(
-          "min-h-20 bg-background py-4",
-          selected && "sticky bottom-0 z-20 border-t"
+          selected &&
+            "sticky bottom-0 z-20 min-h-20 border-t bg-background py-4"
         )}
       >
         {selected ? (
@@ -634,11 +634,7 @@ function Planning({ today }: { today: string }) {
               </Button>
             )}
           </div>
-        ) : (
-          <p className="text-sm text-muted-foreground">
-            Clique sur une réservation pour voir le détail.
-          </p>
-        )}
+        ) : null}
       </div>
     </>
   )

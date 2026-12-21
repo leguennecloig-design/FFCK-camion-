@@ -174,18 +174,12 @@ export function MemberHome() {
                 <BigAction href="/membre/scanner" icon={ScanLine}>
                   Scanner le QR code
                 </BigAction>
-                <p className="-mt-1 text-center text-sm text-muted-foreground">
-                  Le jour du départ, scanne le QR code collé dans la cabine.
-                </p>
               </>
             }
           />
         ) : (
           <section className="rounded-2xl border bg-stage p-6 text-center">
             <h2 className="text-lg font-bold">Aucun camion prévu</h2>
-            <p className="mt-1 text-[0.9375rem] text-muted-foreground">
-              Fais une demande, le chef des camions la valide.
-            </p>
             <div className="mt-4">
               <BigAction href="/membre/demande" icon={CalendarPlus}>
                 Demander un camion

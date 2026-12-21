@@ -106,7 +106,6 @@ function ProblemFields({
           <Textarea
             {...control}
             data-field="description"
-            placeholder="Ex. rayure sur la porte arrière gauche"
             className="text-base"
             onChange={onInput}
           />
@@ -127,9 +126,6 @@ function ProblemFields({
         )}
         <span className="text-[0.9375rem] font-medium">
           {photo ? "Changer la photo" : "Prendre une photo"}
-          <span className="block text-sm font-normal text-muted-foreground">
-            Facultatif, mais ça aide beaucoup
-          </span>
         </span>
         <input
           type="file"
@@ -187,7 +183,7 @@ function Done({
         <Check aria-hidden className="size-8" strokeWidth={2.5} />
       </span>
       <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
-      <p className="mx-auto max-w-xs text-[0.9375rem] text-muted-foreground">
+      <p className="mx-auto max-w-xs text-[0.9375rem] text-muted-foreground empty:hidden">
         {text}
       </p>
       <BigButton nativeButton={false} render={<Link href="/membre" />}>
@@ -261,9 +257,7 @@ function TakeForm({
             ...truck.trips,
           ],
         })
-        onDone(
-          `Départ enregistré à ${formatKm(km!)} km. Au retour, scanne de nouveau le QR code.`
-        )
+        onDone(`Départ à ${formatKm(km!)} km.`)
       }}
     >
       {booking ? (
@@ -280,8 +274,7 @@ function TakeForm({
       ) : (
         <p className="flex items-start gap-3 rounded-xl bg-status-service-soft px-4 py-3 text-[0.9375rem] text-status-service">
           <CircleAlert aria-hidden className="mt-0.5 size-5 shrink-0" />
-          Pas de réservation à ton nom pour ce camion. Tu peux le prendre, le
-          chef des camions sera prévenu.
+          Pas de réservation à ton nom pour ce camion.
         </p>
       )}
 
@@ -418,7 +411,7 @@ function ReturnForm({
         })
         const driven = km! - trip.startKm
         onDone(
-          `${formatKm(driven)} km parcourus.${issue ? " Le problème est transmis au chef des camions." : ""}`
+          `${formatKm(driven)} km parcourus.${issue ? " Problème signalé." : ""}`
         )
       }}
     >
@@ -537,7 +530,7 @@ function IssueForm({
         updateTruck(truck.id, {
           issues: [readIssue(form, today), ...truck.issues],
         })
-        onDone("Le chef des camions a reçu ton signalement.")
+        onDone("")
       }}
     >
       <ProblemFields error={error} onInput={() => setError(undefined)} />
@@ -594,14 +587,11 @@ export function TruckAction({ id }: { id: string }) {
 
   let body: React.ReactNode
   if (reporting) {
-    body = <IssueForm truck={truck} onDone={finish("Merci !", false)} />
-  } else if (trip && mine) {
     body = (
-      <ReturnForm
-        truck={truck}
-        onDone={finish("Camion rendu, merci !", false)}
-      />
+      <IssueForm truck={truck} onDone={finish("Signalement envoyé", false)} />
     )
+  } else if (trip && mine) {
+    body = <ReturnForm truck={truck} onDone={finish("Camion rendu", false)} />
   } else if (trip || truck.status === "maintenance") {
     body = (
       <div className="grid gap-4">

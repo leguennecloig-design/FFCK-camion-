@@ -62,7 +62,7 @@ export function VehiclePicker({
   value,
   onChange,
   noneLabel,
-  noneNote = "Rien à atteler",
+  noneNote = "",
   noneIcon,
   focusName,
   describedBy,
@@ -147,7 +147,7 @@ export function VehiclePicker({
               alert ? "text-status-alert" : "text-muted-foreground"
             )}
           >
-            {note}
+            {note || "\u00a0"}
           </span>
         </span>
       </label>
