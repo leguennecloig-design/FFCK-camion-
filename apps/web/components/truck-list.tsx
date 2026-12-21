@@ -20,6 +20,7 @@ import { TruckStage } from "@/components/truck-stage"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
 import { formatDate } from "@/lib/format"
+import { findConflict, getBookings } from "@/lib/reservations"
 import { trailerImage, type Trailer } from "@/lib/trailers"
 import { sites, type Site } from "@/lib/trucks"
 
@@ -68,16 +69,17 @@ function AddTrailerDialog() {
 }
 
 function TrailerCard({ trailer }: { trailer: Trailer }) {
+  const { trucks } = useTrucks()
   const { reservations } = useReservations()
   const today = useToday()
   const current =
     today &&
-    reservations.find(
-      (item) =>
-        item.trailerId === trailer.id &&
-        item.status === "acceptée" &&
-        item.from <= today &&
-        item.to >= today
+    findConflict(
+      getBookings(trucks, reservations, today),
+      "trailerId",
+      trailer.id,
+      today,
+      today
     )
 
   return (

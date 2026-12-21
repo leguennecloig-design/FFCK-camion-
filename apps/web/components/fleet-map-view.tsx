@@ -10,6 +10,7 @@ import { TruckStatusBadge } from "@/components/status-badge"
 import { useTrucks } from "@/components/trucks-provider"
 import { formatDate } from "@/lib/format"
 import { locateTruck, type TruckLocation } from "@/lib/places"
+import { tripTitle } from "@/lib/trucks"
 
 // La carte a besoin du navigateur : elle n'est pas rendue côté serveur.
 const FleetMap = dynamic(
@@ -49,9 +50,7 @@ function LocationRow({
           <TruckStatusBadge status={truck.status} />
         </span>
         <span className="mt-1 block text-[0.9375rem]">
-          {trip
-            ? `${trip.action} à ${trip.place}`
-            : (place ?? "Position pas encore connue")}
+          {trip ? tripTitle(trip) : (place ?? "Position pas encore connue")}
         </span>
         {trip && (
           <span className="mt-0.5 block text-sm text-muted-foreground">

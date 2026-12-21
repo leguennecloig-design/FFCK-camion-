@@ -1,16 +1,20 @@
 import { addDays } from "@/lib/format"
 import type { Team } from "@/lib/teams"
-import type { Truck } from "@/lib/trucks"
+import { tripTitle, type Truck } from "@/lib/trucks"
 
 export type ReservationStatus = "en attente" | "acceptée" | "refusée"
 
 export type Reservation = {
   id: string
   requester: string
-  club: string
-  /** null si le demandeur n'a pas de préférence. */
-  truckId: string | null
-  trailerId: string | null
+  /** Relie la demande à la personne ; null si le chef des camions l'a ajoutée. */
+  email: string | null
+  /** Camions attribués ; avant l'accord, ceux que le demandeur préfère. */
+  truckIds: string[]
+  /** Nombre de camions demandés. */
+  truckCount: number
+  /** Au plus une par camion. */
+  trailerIds: string[]
   from: string
   to: string
   action: string
@@ -29,6 +33,8 @@ export type BookingKind =
 /** Une période d'occupation d'un camion ou d'une remorque, quelle que soit son origine. */
 export type Booking = {
   id: string
+  /** Commun aux camions d'une même réservation. */
+  group: string
   truckId: string | null
   trailerId: string | null
   from: string
@@ -41,26 +47,53 @@ export type Booking = {
   kind: BookingKind
 }
 
-/** Réunit les trajets, les immobilisations et les réservations non refusées. */
+/**
+ * Le trajet fait avec ce camion pour cette réservation, en cours ou terminé.
+ * Pris en avance puis rendu avant le premier jour, le camion reste réservé.
+ */
+export function findReservationTrip(
+  truck: Truck,
+  reservation: Pick<Reservation, "id" | "from">
+) {
+  return truck.trips.find(
+    (trip) =>
+      trip.reservationId === reservation.id &&
+      (trip.endKm === null || trip.to >= reservation.from)
+  )
+}
+
+/**
+ * Réunit les trajets, les immobilisations et les réservations non refusées.
+ * Dès que le camion est pris, son trajet remplace la réservation, remorque comprise.
+ */
 export function getBookings(
   trucks: Truck[],
-  reservations: Reservation[]
+  reservations: Reservation[],
+  today: string | null
 ): Booking[] {
+  const trailerFor = (truckId: string, reservationId?: string) => {
+    const reservation = reservations.find(({ id }) => id === reservationId)
+    const index = reservation?.truckIds.indexOf(truckId) ?? -1
+    return reservation?.trailerIds[index] ?? null
+  }
   const perTruck = trucks.flatMap((truck): Booking[] => [
     ...truck.trips.map((trip) => ({
-      id: `${truck.id}-${trip.from}`,
+      id: `${truck.id}-${trip.id}`,
+      group: `${truck.id}-${trip.id}`,
       truckId: truck.id,
-      trailerId: null,
+      trailerId: trailerFor(truck.id, trip.reservationId),
       from: trip.from,
-      to: trip.to,
-      title: `${trip.action} à ${trip.place}`,
-      place: trip.place,
+      // En retard, le camion reste occupé tant qu'il n'est pas rendu.
+      to: trip.endKm === null && today && today > trip.to ? today : trip.to,
+      title: tripTitle(trip),
+      place: trip.place ?? trip.action,
       team: trip.team,
       person: trip.driver,
       kind: trip.endKm === null ? ("en cours" as const) : ("terminé" as const),
     })),
     ...truck.downtimes.map((downtime, index) => ({
       id: `${truck.id}-arret-${index}`,
+      group: `${truck.id}-arret-${index}`,
       truckId: truck.id,
       trailerId: null,
       from: downtime.from,
@@ -74,19 +107,34 @@ export function getBookings(
   ])
   const requested = reservations
     .filter((reservation) => reservation.status !== "refusée")
-    .map((reservation): Booking => ({
-      id: reservation.id,
-      truckId: reservation.truckId,
-      trailerId: reservation.trailerId,
-      from: reservation.from,
-      to: reservation.to,
-      title: `${reservation.action} à ${reservation.place}`,
-      place: reservation.place,
-      team: reservation.team,
-      person: reservation.requester,
-      kind: reservation.status === "acceptée" ? "à venir" : "en attente",
-    }))
+    .flatMap((reservation) => {
+      const accepted = reservation.status === "acceptée"
+      const length = accepted
+        ? reservation.truckIds.length
+        : reservation.truckCount
+      return Array.from({ length }, (_, index): Booking => ({
+        id: `${reservation.id}-${index}`,
+        group: reservation.id,
+        truckId: reservation.truckIds[index] ?? null,
+        trailerId: reservation.trailerIds[index] ?? null,
+        from: reservation.from,
+        to: reservation.to,
+        title: `${reservation.action} à ${reservation.place}`,
+        place: reservation.place,
+        team: reservation.team,
+        person: reservation.requester,
+        kind: accepted ? "à venir" : "en attente",
+      })).filter(({ truckId }) => {
+        const truck = trucks.find(({ id }) => id === truckId)
+        return !truck || !findReservationTrip(truck, reservation)
+      })
+    })
   return [...perTruck, ...requested]
+}
+
+/** Dernier jour occupé, non compris si le véhicule est déjà rendu : il est libre dès son retour. */
+function blocksOn(booking: Booking, date: string) {
+  return booking.kind === "terminé" ? booking.to > date : booking.to >= date
 }
 
 /** Ce qui occupe déjà le camion ou la remorque sur ces dates (hors demandes en attente). */
@@ -102,7 +150,7 @@ export function findConflict(
       booking[resource] === id &&
       booking.kind !== "en attente" &&
       booking.from <= to &&
-      booking.to >= from
+      blocksOn(booking, from)
   )
 }
 
@@ -122,7 +170,7 @@ export function getDayLoad(
   date: string
 ): DayLoad {
   const active = bookings.filter(
-    (booking) => booking.from <= date && booking.to >= date
+    (booking) => booking.from <= date && blocksOn(booking, date)
   )
   const busy = new Set(
     active

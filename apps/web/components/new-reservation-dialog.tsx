@@ -29,7 +29,7 @@ import {
   VehiclePicker,
 } from "@/components/vehicle-picker"
 import { useToday } from "@/hooks/use-today"
-import { formatPeriod } from "@/lib/format"
+import { formatList, formatPeriod } from "@/lib/format"
 import { findConflict, getBookings } from "@/lib/reservations"
 import type { Team } from "@/lib/teams"
 
@@ -60,45 +60,47 @@ function Step({
   )
 }
 
-/** Le chef des camions réserve lui-même, sans passer par une demande. */
-export function NewReservationDialog({
-  defaultTruckId,
-  label = "Nouvelle réservation",
-  variant = "default",
+export type ReservationDefaults = {
+  from?: string
+  to?: string
+  truckIds?: string[]
+  trailerIds?: string[]
+}
+
+function ReservationForm({
+  defaults = {},
+  onAdded,
+  onClose,
+  onRestart,
 }: {
-  defaultTruckId?: string
-  label?: string
-  variant?: "default" | "outline"
+  defaults?: ReservationDefaults
+  /** Sans lui, un écran de confirmation s'affiche. */
+  onAdded?: (id: string) => void
+  onClose: () => void
+  onRestart: () => void
 }) {
   const today = useToday()
   const { trucks, trailers } = useTrucks()
   const { reservations, add } = useReservations()
   const { teamNames, teamInfo, actions } = useSettings()
-  const [open, setOpen] = React.useState(false)
   const [done, setDone] = React.useState<string | null>(null)
   const [errors, setErrors] = React.useState<Partial<Record<Field, string>>>({})
-  const [from, setFrom] = React.useState("")
-  const [to, setTo] = React.useState("")
-  const [truckId, setTruckId] = React.useState("")
-  const [trailerId, setTrailerId] = React.useState("")
+  const [from, setFrom] = React.useState(defaults.from ?? today ?? "")
+  const [to, setTo] = React.useState(defaults.to ?? today ?? "")
+  const [truckIds, setTruckIds] = React.useState(defaults.truckIds ?? [])
+  const [trailerIds, setTrailerIds] = React.useState(defaults.trailerIds ?? [])
   const [team, setTeam] = React.useState<Team>("CEL & PARA")
   const form = React.useRef<HTMLFormElement>(null)
 
-  const bookings = getBookings(trucks, reservations)
+  const bookings = getBookings(trucks, reservations, today)
   const datesOk = Boolean(from && to && to >= from)
   const conflictFor = (resource: "truckId" | "trailerId", id: string) =>
     datesOk ? findConflict(bookings, resource, id, from, to) : undefined
 
-  function reset() {
-    const start = today ?? ""
-    setFrom(start)
-    setTo(start)
-    setTruckId(defaultTruckId ?? "")
-    setTrailerId("")
-    setTeam("CEL & PARA")
-    setErrors({})
-    setDone(null)
-  }
+  const chosenTrucks = truckIds.filter((id) => !conflictFor("truckId", id))
+  const chosenTrailers = trailerIds.filter(
+    (id) => !conflictFor("trailerId", id)
+  )
 
   function clear(field: Field) {
     setErrors((current) => ({ ...current, [field]: undefined }))
@@ -114,9 +116,7 @@ export function NewReservationDialog({
     const next: Partial<Record<Field, string>> = {}
     if (!from || !to) next.dates = "Indique les deux dates."
     else if (to < from) next.dates = "Le retour doit être après le départ."
-    if (!truckId) next.truck = "Choisis un camion libre."
-    else if (conflictFor("truckId", truckId))
-      next.truck = "Ce camion n’est pas libre sur ces dates."
+    if (chosenTrucks.length === 0) next.truck = "Choisis un camion libre."
     if (!place) next.place = "Indique où va le camion."
     if (!requester) next.requester = "Indique qui prend le camion."
     setErrors(next)
@@ -132,12 +132,12 @@ export function NewReservationDialog({
     }
 
     const action = text("action")
-    add({
+    const id = add({
       requester,
-      club: "",
-      truckId,
-      trailerId:
-        trailerId && !conflictFor("trailerId", trailerId) ? trailerId : null,
+      email: null,
+      truckIds: chosenTrucks,
+      truckCount: chosenTrucks.length,
+      trailerIds: chosenTrailers,
       from,
       to,
       action,
@@ -148,227 +148,280 @@ export function NewReservationDialog({
       refusalReason: null,
       manual: true,
     })
-    const truck = trucks.find((candidate) => candidate.id === truckId)
+    if (onAdded) {
+      onAdded(id)
+      return
+    }
+    const names = trucks
+      .filter((truck) => chosenTrucks.includes(truck.id))
+      .map((truck) => truck.name)
     setDone(
-      `${truck?.name} est réservé pour ${requester}, ${action.toLowerCase()} à ${place}, ${formatPeriod(from, to)}.`
+      `${formatList(names)} ${names.length > 1 ? "sont réservés" : "est réservé"} pour ${requester}, ${action.toLowerCase()} à ${place}, ${formatPeriod(from, to)}.`
     )
   }
 
   return (
-    <Dialog
-      open={open}
-      onOpenChange={(value) => {
-        if (value) reset()
-        setOpen(value)
-      }}
-    >
-      <DialogTrigger
-        render={<Button variant={variant} className="h-10 gap-1.5 px-4" />}
-      >
-        <Plus
-          aria-hidden
-          className="transition-transform duration-300 group-hover/button:rotate-90 motion-reduce:transition-none"
-        />
-        {label}
-      </DialogTrigger>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-6 overflow-y-auto p-6 sm:max-w-2xl">
-        {done ? (
-          <div className="grid justify-items-center gap-4 py-6 text-center">
-            <span className="flex size-14 items-center justify-center rounded-full bg-status-available-soft text-status-available motion-safe:animate-pop">
-              <Check aria-hidden className="size-7" strokeWidth={2.5} />
-            </span>
-            <DialogTitle className="text-xl font-bold tracking-tight">
-              Réservation ajoutée
-            </DialogTitle>
-            <DialogDescription className="max-w-sm text-[0.9375rem]">
-              {done}
-            </DialogDescription>
-            <div className="mt-2 flex flex-wrap justify-center gap-2">
-              <Button variant="outline" className="h-10 px-4" onClick={reset}>
-                En ajouter une autre
-              </Button>
-              <Button
-                nativeButton={false}
-                className="h-10 px-4"
-                render={<Link href="/calendrier" />}
-                onClick={() => setOpen(false)}
-              >
-                Voir le calendrier
-              </Button>
-            </div>
-          </div>
-        ) : (
-          <>
-            <DialogHeader>
-              <DialogTitle className="text-xl font-bold tracking-tight">
-                Nouvelle réservation
-              </DialogTitle>
-            </DialogHeader>
-            <form
-              ref={form}
-              noValidate
-              onSubmit={handleSubmit}
-              className="grid gap-7"
+    <>
+      {done ? (
+        <div className="grid justify-items-center gap-4 py-6 text-center">
+          <span className="flex size-14 items-center justify-center rounded-full bg-status-available-soft text-status-available motion-safe:animate-pop">
+            <Check aria-hidden className="size-7" strokeWidth={2.5} />
+          </span>
+          <DialogTitle className="text-xl font-bold tracking-tight">
+            Réservation ajoutée
+          </DialogTitle>
+          <DialogDescription className="max-w-sm text-[0.9375rem]">
+            {done}
+          </DialogDescription>
+          <div className="mt-2 flex flex-wrap justify-center gap-2">
+            <Button variant="outline" className="h-10 px-4" onClick={onRestart}>
+              En ajouter une autre
+            </Button>
+            <Button
+              nativeButton={false}
+              className="h-10 px-4"
+              render={<Link href="/calendrier" />}
+              onClick={onClose}
             >
-              <Step number={1} title="Quand ?">
-                <div className="grid grid-cols-2 gap-4">
-                  <FormField name="from" label="Départ" error={undefined}>
-                    {(control) => (
-                      <Input
-                        {...control}
-                        data-field="dates"
-                        type="date"
-                        className="h-10"
-                        value={from}
-                        aria-invalid={errors.dates ? true : undefined}
-                        aria-describedby="dates-error"
-                        onChange={(event) => {
-                          const value = event.target.value
-                          setFrom(value)
-                          if (!to || to < value) setTo(value)
-                          clear("dates")
-                        }}
-                      />
-                    )}
-                  </FormField>
-                  <FormField name="to" label="Retour" error={undefined}>
-                    {(control) => (
-                      <Input
-                        {...control}
-                        type="date"
-                        className="h-10"
-                        value={to}
-                        min={from || undefined}
-                        aria-invalid={errors.dates ? true : undefined}
-                        aria-describedby="dates-error"
-                        onChange={(event) => {
-                          setTo(event.target.value)
-                          clear("dates")
-                        }}
-                      />
-                    )}
-                  </FormField>
-                </div>
-                <p
-                  id="dates-error"
-                  className="-mt-1 text-[0.8125rem] text-status-alert empty:hidden"
-                >
-                  {errors.dates}
-                </p>
-              </Step>
-
-              <Step number={2} title="Quel camion ?">
-                <VehiclePicker
-                  label="Camion"
-                  name="truck"
-                  focusName="truck"
-                  describedBy="truck-error"
-                  options={truckOptions(trucks, (id) =>
-                    conflictFor("truckId", id)
+              Voir le calendrier
+            </Button>
+          </div>
+        </div>
+      ) : (
+        <>
+          <DialogHeader>
+            <DialogTitle className="text-xl font-bold tracking-tight">
+              Nouvelle réservation
+            </DialogTitle>
+          </DialogHeader>
+          <form
+            ref={form}
+            noValidate
+            onSubmit={handleSubmit}
+            className="grid gap-7"
+          >
+            <Step number={1} title="Quand ?">
+              <div className="grid grid-cols-2 gap-4">
+                <FormField name="from" label="Départ" error={undefined}>
+                  {(control) => (
+                    <Input
+                      {...control}
+                      data-field="dates"
+                      type="date"
+                      className="h-10"
+                      value={from}
+                      aria-invalid={errors.dates ? true : undefined}
+                      aria-describedby="dates-error"
+                      onChange={(event) => {
+                        const value = event.target.value
+                        setFrom(value)
+                        if (!to || to < value) setTo(value)
+                        clear("dates")
+                      }}
+                    />
                   )}
-                  value={truckId}
-                  onChange={(id) => {
-                    setTruckId(id)
-                    clear("truck")
-                  }}
-                />
-                <p
-                  id="truck-error"
-                  className="text-[0.8125rem] text-status-alert empty:hidden"
-                >
-                  {errors.truck}
-                </p>
-                <p className="mt-2 text-sm font-medium">Remorque</p>
-                <VehiclePicker
-                  label="Remorque"
-                  name="trailer"
-                  noneLabel="Sans remorque"
-                  options={trailerOptions(trailers, (id) =>
-                    conflictFor("trailerId", id)
+                </FormField>
+                <FormField name="to" label="Retour" error={undefined}>
+                  {(control) => (
+                    <Input
+                      {...control}
+                      type="date"
+                      className="h-10"
+                      value={to}
+                      min={from || undefined}
+                      aria-invalid={errors.dates ? true : undefined}
+                      aria-describedby="dates-error"
+                      onChange={(event) => {
+                        setTo(event.target.value)
+                        clear("dates")
+                      }}
+                    />
                   )}
-                  value={trailerId}
-                  onChange={setTrailerId}
-                  className="sm:grid-cols-4"
-                />
-              </Step>
+                </FormField>
+              </div>
+              <p
+                id="dates-error"
+                className="-mt-1 text-[0.8125rem] text-status-alert empty:hidden"
+              >
+                {errors.dates}
+              </p>
+            </Step>
 
-              <Step number={3} title="Pour qui ?">
-                <div className="grid gap-4 sm:grid-cols-2">
-                  <FormField name="team" label="Équipe">
-                    {(control) => (
-                      <span className="flex items-center gap-2.5">
-                        <TeamSwatch team={team} />
-                        <Select
-                          {...control}
-                          className="flex-1"
-                          value={team}
-                          onChange={(event) =>
-                            setTeam(event.target.value as Team)
-                          }
-                        >
-                          {teamNames.map((name) => (
-                            <option key={name} value={name}>
-                              {teamInfo(name).label}
-                            </option>
-                          ))}
-                        </Select>
-                      </span>
-                    )}
-                  </FormField>
-                  <FormField name="action" label="Motif">
-                    {(control) => (
-                      <Select {...control} defaultValue="Stage">
-                        {actions.map((action) => (
-                          <option key={action}>{action}</option>
+            <Step number={2} title="Quels camions ?">
+              <VehiclePicker
+                label="Camions"
+                name="truck"
+                focusName="truck"
+                describedBy="truck-error"
+                options={truckOptions(trucks, (id) =>
+                  conflictFor("truckId", id)
+                )}
+                value={chosenTrucks}
+                onChange={(ids) => {
+                  setTruckIds(ids)
+                  setTrailerIds(
+                    chosenTrailers.slice(0, Math.max(1, ids.length))
+                  )
+                  clear("truck")
+                }}
+              />
+              <p
+                id="truck-error"
+                className="text-[0.8125rem] text-status-alert empty:hidden"
+              >
+                {errors.truck}
+              </p>
+              <p className="mt-2 text-sm font-medium">Remorque (facultatif)</p>
+              <VehiclePicker
+                label="Remorques"
+                name="trailer"
+                max={Math.max(1, chosenTrucks.length)}
+                options={trailerOptions(trailers, (id) =>
+                  conflictFor("trailerId", id)
+                )}
+                value={chosenTrailers}
+                onChange={setTrailerIds}
+              />
+            </Step>
+
+            <Step number={3} title="Pour qui ?">
+              <div className="grid gap-4 sm:grid-cols-2">
+                <FormField name="team" label="Équipe">
+                  {(control) => (
+                    <span className="flex items-center gap-2.5">
+                      <TeamSwatch team={team} />
+                      <Select
+                        {...control}
+                        className="flex-1"
+                        value={team}
+                        onChange={(event) =>
+                          setTeam(event.target.value as Team)
+                        }
+                      >
+                        {teamNames.map((name) => (
+                          <option key={name} value={name}>
+                            {teamInfo(name).label}
+                          </option>
                         ))}
                       </Select>
-                    )}
-                  </FormField>
-                  <FormField name="place" label="Lieu" error={errors.place}>
-                    {(control) => (
-                      <Input
-                        {...control}
-                        data-field="place"
-                        className="h-10"
-                        autoComplete="off"
-                        placeholder="Ex. Pau"
-                        onChange={() => clear("place")}
-                      />
-                    )}
-                  </FormField>
-                  <FormField
-                    name="requester"
-                    label="Responsable"
-                    error={errors.requester}
-                  >
-                    {(control) => (
-                      <Input
-                        {...control}
-                        data-field="requester"
-                        className="h-10"
-                        autoComplete="off"
-                        placeholder="Nom et prénom"
-                        onChange={() => clear("requester")}
-                      />
-                    )}
-                  </FormField>
-                </div>
-              </Step>
-
-              <DialogFooter className="-mx-6 -mb-6 px-6">
-                <DialogClose
-                  render={<Button variant="outline" className="h-10 px-4" />}
+                    </span>
+                  )}
+                </FormField>
+                <FormField name="action" label="Motif">
+                  {(control) => (
+                    <Select {...control} defaultValue="Stage">
+                      {actions.map((action) => (
+                        <option key={action}>{action}</option>
+                      ))}
+                    </Select>
+                  )}
+                </FormField>
+                <FormField name="place" label="Lieu" error={errors.place}>
+                  {(control) => (
+                    <Input
+                      {...control}
+                      data-field="place"
+                      className="h-10"
+                      autoComplete="off"
+                      placeholder="Ex. Pau"
+                      onChange={() => clear("place")}
+                    />
+                  )}
+                </FormField>
+                <FormField
+                  name="requester"
+                  label="Responsable"
+                  error={errors.requester}
                 >
-                  Annuler
-                </DialogClose>
-                <Button type="submit" className="h-10 px-4">
-                  Réserver
-                </Button>
-              </DialogFooter>
-            </form>
-          </>
-        )}
+                  {(control) => (
+                    <Input
+                      {...control}
+                      data-field="requester"
+                      className="h-10"
+                      autoComplete="off"
+                      placeholder="Nom et prénom"
+                      onChange={() => clear("requester")}
+                    />
+                  )}
+                </FormField>
+              </div>
+            </Step>
+
+            <DialogFooter className="-mx-6 -mb-6 px-6">
+              <DialogClose
+                render={<Button variant="outline" className="h-10 px-4" />}
+              >
+                Annuler
+              </DialogClose>
+              <Button type="submit" className="h-10 px-4">
+                Réserver
+              </Button>
+            </DialogFooter>
+          </form>
+        </>
+      )}
+    </>
+  )
+}
+
+/** Fenêtre de réservation ; le contenu repart de zéro à chaque ouverture. */
+export function ReservationDialog({
+  open,
+  onOpenChange,
+  trigger,
+  defaults,
+  onAdded,
+}: {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+  trigger?: React.ReactNode
+  defaults?: ReservationDefaults
+  onAdded?: (id: string) => void
+}) {
+  const [round, setRound] = React.useState(0)
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      {trigger}
+      <DialogContent className="max-h-[calc(100dvh-2rem)] gap-6 overflow-y-auto p-6 sm:max-w-2xl">
+        <ReservationForm
+          key={round}
+          defaults={defaults}
+          onAdded={onAdded}
+          onClose={() => onOpenChange(false)}
+          onRestart={() => setRound(round + 1)}
+        />
       </DialogContent>
     </Dialog>
+  )
+}
+
+/** Le chef des camions réserve lui-même, sans passer par une demande. */
+export function NewReservationDialog({
+  defaultTruckId,
+  label = "Nouvelle réservation",
+  variant = "default",
+}: {
+  defaultTruckId?: string
+  label?: string
+  variant?: "default" | "outline"
+}) {
+  const [open, setOpen] = React.useState(false)
+  return (
+    <ReservationDialog
+      open={open}
+      onOpenChange={setOpen}
+      defaults={defaultTruckId ? { truckIds: [defaultTruckId] } : undefined}
+      trigger={
+        <DialogTrigger
+          render={<Button variant={variant} className="h-10 gap-1.5 px-4" />}
+        >
+          <Plus
+            aria-hidden
+            className="transition-transform duration-300 group-hover/button:rotate-90 motion-reduce:transition-none"
+          />
+          {label}
+        </DialogTrigger>
+      }
+    />
   )
 }

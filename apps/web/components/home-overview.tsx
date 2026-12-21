@@ -44,7 +44,7 @@ function returnLabel(today: string, trip: Trip) {
 /** Où est le camion et pourquoi, en deux lignes courtes. */
 function describe(truck: Truck, today: string) {
   const trip = truck.trips.find((candidate) => candidate.endKm === null)
-  if (trip) return [trip.place, returnLabel(today, trip)]
+  if (trip) return [trip.place ?? trip.action, returnLabel(today, trip)]
   const downtime = truck.downtimes.find(
     ({ from, to }) => from <= today && to >= today
   )
@@ -377,7 +377,7 @@ export function HomeOverview() {
   const today = useToday()
   if (!today) return null
 
-  const bookings = getBookings(trucks, reservations)
+  const bookings = getBookings(trucks, reservations, today)
   const pending = reservations
     .filter((item) => item.status === "en attente")
     .sort((a, b) => a.from.localeCompare(b.from))
@@ -407,6 +407,7 @@ export function HomeOverview() {
                 </span>
                 <span className="block text-sm text-muted-foreground">
                   {teamInfo(item.team).label}, {item.requester}
+                  {item.truckCount > 1 && `, ${item.truckCount} camions`}
                 </span>
               </span>
             </Item>

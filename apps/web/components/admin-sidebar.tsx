@@ -8,6 +8,7 @@ import {
   Map,
   Settings,
   Smartphone,
+  TriangleAlert,
   Truck,
   type LucideIcon,
 } from "lucide-react"
@@ -31,6 +32,7 @@ import {
 
 import { AppLogo } from "@/components/app-logo"
 import { useReservations } from "@/components/reservations-provider"
+import { useTrucks } from "@/components/trucks-provider"
 
 type NavItem = { href: string; label: string; icon: LucideIcon }
 
@@ -47,6 +49,7 @@ const admin: NavItem[] = [
 
 const fleet: NavItem[] = [
   { href: "/camions", label: "Camions", icon: Truck },
+  { href: "/problemes", label: "Problèmes techniques", icon: TriangleAlert },
   { href: "/statistiques", label: "Statistiques", icon: ChartColumn },
 ]
 
@@ -54,9 +57,21 @@ function NavList({ items }: { items: NavItem[] }) {
   const pathname = usePathname()
   const { setOpenMobile } = useSidebar()
   const { reservations } = useReservations()
-  const pendingCount = reservations.filter(
-    (reservation) => reservation.status === "en attente"
-  ).length
+  const { trucks } = useTrucks()
+  /** Ce qui attend une réponse de l'admin, affiché en pastille. */
+  const badges: Record<string, { count: number; label: string }> = {
+    "/reservations": {
+      count: reservations.filter(({ status }) => status === "en attente")
+        .length,
+      label: "en attente",
+    },
+    "/problemes": {
+      count: trucks
+        .flatMap(({ issues }) => issues)
+        .filter(({ status }) => status === "ouvert").length,
+      label: "à traiter",
+    },
+  }
 
   return (
     <SidebarMenu className="gap-1">
@@ -65,6 +80,7 @@ function NavList({ items }: { items: NavItem[] }) {
           href === "/"
             ? pathname === "/"
             : pathname === href || pathname.startsWith(`${href}/`)
+        const badge = badges[href]
 
         return (
           <SidebarMenuItem key={href}>
@@ -88,10 +104,10 @@ function NavList({ items }: { items: NavItem[] }) {
                 {label}
               </span>
             </SidebarMenuButton>
-            {href === "/reservations" && pendingCount > 0 && (
+            {badge && badge.count > 0 && (
               <SidebarMenuBadge className="top-1/2! right-3 -translate-y-1/2 bg-primary text-primary-foreground peer-hover/menu-button:text-primary-foreground peer-data-active/menu-button:bg-white peer-data-active/menu-button:text-primary">
-                {pendingCount}
-                <span className="sr-only"> en attente</span>
+                {badge.count}
+                <span className="sr-only"> {badge.label}</span>
               </SidebarMenuBadge>
             )}
           </SidebarMenuItem>

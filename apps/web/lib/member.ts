@@ -1,10 +1,16 @@
 import type { Team } from "@/lib/teams"
 
-/** Maquette : le membre connecté, en attendant les comptes. */
-export const currentMember = {
-  name: "Membre A",
-  club: "Club exemple 1",
-  team: "DES" as Team,
+/** Pas de compte : l'e-mail suffit à retrouver ses demandes. */
+export type Member = {
+  name: string
+  email: string
+  /** Dernière équipe choisie, proposée d'office la fois suivante. */
+  team?: Team
+}
+
+/** La même adresse, quelles que soient les majuscules ou les espaces. */
+export function normalizeEmail(email: string) {
+  return email.trim().toLowerCase()
 }
 
 /** Heure actuelle au format HH:MM. */

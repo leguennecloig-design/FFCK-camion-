@@ -22,10 +22,16 @@ export const sites = [
 export type Site = (typeof sites)[number]
 
 export type Trip = {
+  id: string
   driver: string
+  /** Facultatif : un conducteur n'a ni compte ni e-mail. */
+  driverEmail?: string
+  /** Réservation à l'origine du trajet, s'il y en a une. */
+  reservationId?: string
   action: string
   team: Team
-  place: string
+  /** null pour une course sans destination précise. */
+  place: string | null
   from: string
   /** Date de retour prévue si le camion est encore dehors. */
   to: string
@@ -33,6 +39,8 @@ export type Trip = {
   /** null tant que le camion n'est pas rendu. */
   endTime: string | null
   startKm: number
+  /** Dernier relevé connu au départ, gardé seulement si le compteur affichait autre chose. */
+  previousKm?: number
   /** null tant que le camion n'est pas rendu. */
   endKm: number | null
   startPlace: string
@@ -53,11 +61,19 @@ export type Issue = {
   status: IssueStatus
   /** Adresse de la photo, si le conducteur en a joint une. */
   photo: string | null
+  /** Saisi par l'admin : inutile de le prévenir. */
+  manual?: true
 }
 
 export const issueStatuses = ["ouvert", "en cours", "réglé"] as const
 
 export type IssueStatus = (typeof issueStatuses)[number]
+
+export const issueLabels: Record<IssueStatus, string> = {
+  ouvert: "À traiter",
+  "en cours": "En cours",
+  réglé: "Réglé",
+}
 
 /** Période où le camion ne peut pas rouler : CT, révision, panne… */
 export type Downtime = { from: string; to: string; reason: string }
@@ -102,6 +118,35 @@ export type Truck = {
   issues: Issue[]
   downtimes: Downtime[]
   documents: TruckDocument[]
+}
+
+/** « Stage à Pau », ou « Petite course » sans destination. */
+export function tripTitle({ action, place }: Pick<Trip, "action" | "place">) {
+  return place ? `${action} à ${place}` : action
+}
+
+export function findCurrentTrip(truck: Truck) {
+  return truck.trips.find((trip) => trip.endKm === null)
+}
+
+/** L'immobilisation en cours ce jour-là, s'il y en a une. */
+export function findDowntime(truck: Truck, day: string) {
+  return truck.downtimes.find(({ from, to }) => from <= day && to >= day)
+}
+
+/** Retire une immobilisation ; le camion redevient disponible si rien d'autre ne le bloque. */
+export function endDowntime(
+  truck: Truck,
+  downtime: Downtime,
+  today: string
+): Partial<Truck> {
+  const downtimes = truck.downtimes.filter((other) => other !== downtime)
+  const free =
+    truck.status === "maintenance" &&
+    downtime.from <= today &&
+    downtime.to >= today &&
+    !findDowntime({ ...truck, downtimes }, today)
+  return { downtimes, ...(free && { status: "disponible" }) }
 }
 
 /** Ce que l'admin saisit dans le formulaire. */

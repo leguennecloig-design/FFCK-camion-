@@ -10,8 +10,8 @@ export const calendarViews: Record<
     next: string
     /** Largeur minimale d'un jour, en rem. */
     dayWidth: number
-    /** Nombre de jours à partir duquel le lieu tient dans la barre. */
-    labelFrom: number
+    /** Le nom tient-il dans une barre de ce nombre de jours ? */
+    fits: (label: string, days: number) => boolean
   }
 > = {
   annee: {
@@ -19,28 +19,28 @@ export const calendarViews: Record<
     previous: "Année précédente",
     next: "Année suivante",
     dayWidth: 0.15,
-    labelFrom: 25,
+    fits: () => false,
   },
   trimestre: {
     label: "Trimestre",
     previous: "Trimestre précédent",
     next: "Trimestre suivant",
     dayWidth: 0.6,
-    labelFrom: 5,
+    fits: (label, days) => label.length * 7 + 18 <= days * 10,
   },
   mois: {
     label: "Mois",
     previous: "Mois précédent",
     next: "Mois suivant",
     dayWidth: 1.75,
-    labelFrom: 2,
+    fits: (_label, days) => days > 1,
   },
   semaine: {
     label: "Semaine",
     previous: "Semaine précédente",
     next: "Semaine suivante",
     dayWidth: 4.5,
-    labelFrom: 1,
+    fits: () => true,
   },
 }
 

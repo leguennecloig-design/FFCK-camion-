@@ -50,7 +50,7 @@ export function WhatsNew() {
     .map((item) => ({ key: `demande-${item.id}`, item }))
   const issues = trucks.flatMap((truck) =>
     truck.issues
-      .filter((issue) => issue.status === "ouvert")
+      .filter((issue) => issue.status === "ouvert" && !issue.manual)
       .map((issue) => ({
         key: `probleme-${truck.id}-${issue.date}-${issue.description}`,
         truck,
@@ -102,7 +102,7 @@ export function WhatsNew() {
   const title =
     count > 0
       ? `${count} nouvelle${count > 1 ? "s" : ""} demande${count > 1 ? "s" : ""} de réservation`
-      : `${newIssues.length} nouveau${newIssues.length > 1 ? "x" : ""} problème${newIssues.length > 1 ? "s" : ""} signalé${newIssues.length > 1 ? "s" : ""}`
+      : `${newIssues.length} nouveau${newIssues.length > 1 ? "x" : ""} problème${newIssues.length > 1 ? "s" : ""} technique${newIssues.length > 1 ? "s" : ""} signalé${newIssues.length > 1 ? "s" : ""}`
 
   return (
     <aside
@@ -186,7 +186,7 @@ export function WhatsNew() {
             />
             <span className="min-w-0">
               <span className="block truncate text-[0.9375rem] font-semibold">
-                {truck.name}, problème signalé
+                {truck.name}, problème technique signalé
               </span>
               <span className="block truncate text-sm text-muted-foreground">
                 {issue.description}
@@ -205,16 +205,12 @@ export function WhatsNew() {
           className="h-10 flex-1"
           render={
             <Link
-              href={
-                newRequests.length > 0
-                  ? "/reservations"
-                  : `/camions/${newIssues[0]!.truck.id}`
-              }
+              href={newRequests.length > 0 ? "/reservations" : "/problemes"}
             />
           }
           onClick={close}
         >
-          {newRequests.length > 0 ? "Voir les demandes" : "Voir le camion"}
+          {newRequests.length > 0 ? "Voir les demandes" : "Voir les problèmes"}
         </Button>
       </div>
     </aside>

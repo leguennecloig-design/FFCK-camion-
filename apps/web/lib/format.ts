@@ -24,6 +24,13 @@ export function formatPeriod(from: string, to: string) {
     .replace(/[\u2009\u202f]/g, " ")
 }
 
+const listFormat = new Intl.ListFormat("fr-FR")
+
+/** « Camion 1, Camion 2 et Camion 3 » */
+export function formatList(items: string[]) {
+  return listFormat.format(items)
+}
+
 const DAY = 86_400_000
 
 export function addDays(date: string, days: number) {

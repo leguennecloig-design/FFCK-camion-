@@ -1,6 +1,6 @@
 "use client"
 
-import { CalendarOff, Check, Shuffle } from "lucide-react"
+import { CalendarOff, Check, Minus, Plus } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 
@@ -18,9 +18,9 @@ import {
   truckOptions,
   VehiclePicker,
 } from "@/components/vehicle-picker"
+import { saveMember, useMember } from "@/hooks/use-member"
 import { useToday } from "@/hooks/use-today"
 import { addDays, formatPeriod } from "@/lib/format"
-import { currentMember } from "@/lib/member"
 import { findConflict, getBookings } from "@/lib/reservations"
 import type { Team } from "@/lib/teams"
 
@@ -99,15 +99,21 @@ export function ChoiceChips({
 /** Le membre demande un camion ; la demande arrive chez le chef des camions. */
 export function RequestForm() {
   const today = useToday()
+  const member = useMember()
   const { trucks, trailers } = useTrucks()
   const { reservations, add } = useReservations()
   const { teamNames, teamInfo, actions, requestsOpen } = useSettings()
   const [from, setFrom] = React.useState("")
   const [to, setTo] = React.useState("")
   const [action, setAction] = React.useState<string>(actions[0] ?? "")
-  const [team, setTeam] = React.useState<Team>(currentMember.team)
-  const [truckId, setTruckId] = React.useState("")
-  const [trailerId, setTrailerId] = React.useState("")
+  const [team, setTeam] = React.useState<Team>(() =>
+    member.team && teamNames.includes(member.team)
+      ? member.team
+      : (teamNames[0] ?? "")
+  )
+  const [truckCount, setTruckCount] = React.useState(1)
+  const [truckIds, setTruckIds] = React.useState<string[]>([])
+  const [trailerIds, setTrailerIds] = React.useState<string[]>([])
   const [errors, setErrors] = React.useState<Partial<Record<Field, string>>>({})
   const [sent, setSent] = React.useState<string | null>(null)
   const form = React.useRef<HTMLFormElement>(null)
@@ -123,10 +129,20 @@ export function RequestForm() {
 
   if (!today) return null
 
-  const bookings = getBookings(trucks, reservations)
+  const bookings = getBookings(trucks, reservations, today)
   const datesOk = Boolean(from && to && to >= from)
   const conflictFor = (resource: "truckId" | "trailerId") => (id: string) =>
     datesOk ? findConflict(bookings, resource, id, from, to) : undefined
+  const chosenTrucks = truckIds.filter((id) => !conflictFor("truckId")(id))
+  const chosenTrailers = trailerIds.filter(
+    (id) => !conflictFor("trailerId")(id)
+  )
+
+  function changeCount(count: number) {
+    setTruckCount(count)
+    setTruckIds(chosenTrucks.slice(0, count))
+    setTrailerIds(chosenTrailers.slice(0, count))
+  }
 
   function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -148,11 +164,11 @@ export function RequestForm() {
     }
 
     add({
-      requester: currentMember.name,
-      club: currentMember.club,
-      truckId: truckId && !conflictFor("truckId")(truckId) ? truckId : null,
-      trailerId:
-        trailerId && !conflictFor("trailerId")(trailerId) ? trailerId : null,
+      requester: member.name,
+      email: member.email,
+      truckIds: chosenTrucks,
+      truckCount,
+      trailerIds: chosenTrailers,
       from,
       to,
       action,
@@ -162,7 +178,10 @@ export function RequestForm() {
       requestedOn: today!,
       refusalReason: null,
     })
-    setSent(`${action} à ${place}, ${formatPeriod(from, to)}`)
+    saveMember({ ...member, team })
+    setSent(
+      `${truckCount > 1 ? `${truckCount} camions, ` : ""}${action.toLowerCase()} à ${place}, ${formatPeriod(from, to)}`
+    )
     window.scrollTo({ top: 0 })
   }
 
@@ -294,31 +313,56 @@ export function RequestForm() {
           </FormField>
         </Step>
 
-        <Step number={3} title="Quel camion ? (facultatif)">
+        <Step number={3} title="Combien de camions ?">
+          <div className="flex items-center gap-4">
+            <Button
+              type="button"
+              variant="outline"
+              className="size-12 rounded-xl"
+              aria-label="Un camion de moins"
+              disabled={truckCount === 1}
+              onClick={() => changeCount(truckCount - 1)}
+            >
+              <Minus aria-hidden />
+            </Button>
+            <span
+              aria-live="polite"
+              className="min-w-24 text-center text-lg font-bold tabular-nums"
+            >
+              {truckCount} camion{truckCount > 1 && "s"}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              className="size-12 rounded-xl"
+              aria-label="Un camion de plus"
+              disabled={truckCount >= trucks.length}
+              onClick={() => changeCount(truckCount + 1)}
+            >
+              <Plus aria-hidden />
+            </Button>
+          </div>
+        </Step>
+
+        <Step number={4} title="Une préférence ? (facultatif)">
           <VehiclePicker
-            label="Camion souhaité"
+            label="Camions souhaités"
             name="truck"
-            noneLabel="Peu importe"
-            noneNote=""
-            noneIcon={
-              <Shuffle
-                aria-hidden
-                className="relative mb-4 size-6 text-muted-foreground"
-                strokeWidth={1.5}
-              />
-            }
             options={truckOptions(trucks, conflictFor("truckId"))}
-            value={truckId}
-            onChange={setTruckId}
+            max={truckCount}
+            value={chosenTrucks}
+            onChange={setTruckIds}
           />
-          <p className="mt-2 text-sm font-medium">Remorque</p>
+        </Step>
+
+        <Step number={5} title="Remorque (facultatif)">
           <VehiclePicker
-            label="Remorque"
+            label="Remorques"
             name="trailer"
-            noneLabel="Sans remorque"
             options={trailerOptions(trailers, conflictFor("trailerId"))}
-            value={trailerId}
-            onChange={setTrailerId}
+            max={truckCount}
+            value={chosenTrailers}
+            onChange={setTrailerIds}
           />
         </Step>
 

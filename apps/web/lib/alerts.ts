@@ -1,6 +1,6 @@
 import { daysBetween, formatDate, formatKm, formatPeriod } from "@/lib/format"
 import { findOverloads, type Booking } from "@/lib/reservations"
-import type { Truck } from "@/lib/trucks"
+import { issueLabels, type Truck } from "@/lib/trucks"
 
 /** On prévient un mois avant une échéance, ou 1 000 km avant une révision. */
 const WARNING_DAYS = 30
@@ -94,9 +94,9 @@ export function getAlerts(
           id: `${truck.id}-${issue.date}-${issue.description}`,
           level: issue.status === "ouvert" ? "urgent" : "proche",
           truck,
-          title: `${truck.name}, problème signalé`,
-          detail: `${issue.description} (${issue.status})`,
-          href,
+          title: `${truck.name}, problème technique signalé`,
+          detail: `${issue.description} (${issueLabels[issue.status].toLowerCase()})`,
+          href: "/problemes",
         })),
     ]
   })

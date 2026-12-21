@@ -5,7 +5,6 @@ import * as React from "react"
 import {
   defaultActions,
   defaultTeams,
-  inkFor,
   unknownTeam,
   type Team,
   type TeamInfo,
@@ -17,7 +16,7 @@ type SettingsContextValue = {
   /** Infos d'une discipline, même si elle a été supprimée depuis. */
   teamInfo: (team: Team) => TeamInfo
   addTeam: (code: Team, label: string, color: string) => void
-  updateTeam: (code: Team, values: Partial<Omit<TeamInfo, "ink">>) => void
+  updateTeam: (code: Team, values: Partial<TeamInfo>) => void
   removeTeam: (code: Team) => void
   actions: string[]
   addAction: (action: string) => void
@@ -43,13 +42,13 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       addTeam: (code, label, color) =>
         setTeams((current) => ({
           ...current,
-          [code]: { label, color, ink: inkFor(color) },
+          [code]: { label, color },
         })),
       updateTeam: (code, values) =>
-        setTeams((current) => {
-          const next = { ...current[code]!, ...values }
-          return { ...current, [code]: { ...next, ink: inkFor(next.color) } }
-        }),
+        setTeams((current) => ({
+          ...current,
+          [code]: { ...current[code]!, ...values },
+        })),
       removeTeam: (code) =>
         setTeams((current) =>
           Object.fromEntries(

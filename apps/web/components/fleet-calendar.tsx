@@ -1,14 +1,14 @@
 "use client"
 
-import { ChevronDown, ChevronLeft, ChevronRight } from "lucide-react"
+import { ChevronDown, ChevronLeft, ChevronRight, Plus } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 
 import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
 
-import { Disclosure } from "@/components/disclosure"
 import { Select, SiteFilter } from "@/components/form-fields"
+import { ReservationDialog } from "@/components/new-reservation-dialog"
 import { useReservations } from "@/components/reservations-provider"
 import { useSettings } from "@/components/settings-provider"
 import { TeamLabel } from "@/components/team-swatch"
@@ -21,8 +21,15 @@ import {
   type CalendarView,
   type Period,
 } from "@/lib/calendar"
-import { daysBetween, formatDate, formatPeriod } from "@/lib/format"
 import {
+  addDays,
+  daysBetween,
+  formatDate,
+  formatList,
+  formatPeriod,
+} from "@/lib/format"
+import {
+  findConflict,
   getBookings,
   getDayLoad,
   type Booking,
@@ -33,38 +40,44 @@ import type { Team, TeamInfo } from "@/lib/teams"
 import type { Site } from "@/lib/trucks"
 
 const stripes =
-  "repeating-linear-gradient(135deg, #f4b8b2 0 4px, #fde8e6 4px 9px)"
+  "repeating-linear-gradient(135deg, #d5dae2 0 3px, #eef0f4 3px 9px)"
 
-/** La couleur dit l'équipe ; le rouge est réservé à ce qui bloque ou attend. */
+const tint = (color: string, amount: number) =>
+  `color-mix(in srgb, ${color} ${amount}%, white)`
+
+/**
+ * La couleur dit toujours l'équipe, la forme dit l'état :
+ * plein = réservé, pâle = terminé, pointillés = en attente, hachures grises = immobilisé.
+ * Le texte reste foncé pour se lire sur toutes les couleurs.
+ */
 function bookingStyle(
   { kind, team }: Pick<Booking, "kind" | "team">,
-  teamInfo: (team: Team) => TeamInfo
-): {
-  className: string
-  style?: React.CSSProperties
-} {
-  if (kind === "en attente")
-    return {
-      className:
-        "border-2 border-dashed border-status-alert bg-background text-status-alert",
-    }
+  teamInfo: (team: Team) => TeamInfo,
+  solid = false
+): { className: string; style: React.CSSProperties } {
   if (kind === "immobilisé" || !team)
     return {
-      className: "border-status-alert/50 text-status-alert",
+      className: "border-[#aab2bf] text-foreground",
       style: { background: stripes },
     }
-  const { color, ink } = teamInfo(team)
-  return kind === "terminé"
-    ? {
-        className: "border-foreground/10 text-foreground",
-        style: {
-          backgroundColor: `color-mix(in srgb, ${color} 30%, white)`,
-        },
-      }
-    : {
-        className: "border-foreground/25",
-        style: { backgroundColor: color, color: ink },
-      }
+  const { color } = teamInfo(team)
+  if (kind === "en attente")
+    return {
+      className: "border-2 border-dashed bg-background text-foreground",
+      style: { borderColor: color },
+    }
+  const done = kind === "terminé"
+  // Vue année : barres trop fines pour un liseré, on remplit de la couleur franche.
+  const fill = solid ? (done ? 45 : 100) : done ? 9 : 34
+  return {
+    className: done ? "text-[#4b5563]" : "text-foreground",
+    style: {
+      background: solid
+        ? tint(color, fill)
+        : `linear-gradient(to right, ${tint(color, done ? 50 : 100)} 5px, ${tint(color, fill)} 5px)`,
+      borderColor: tint(color, done ? 35 : 75),
+    },
+  }
 }
 
 const kindLabels: Record<BookingKind, string> = {
@@ -78,7 +91,7 @@ const kindLabels: Record<BookingKind, string> = {
 /** Répartit les réservations qui se chevauchent sur plusieurs lignes. */
 function assignLanes(bookings: Booking[]) {
   const laneEnds: string[] = []
-  return [...bookings]
+  const placed = [...bookings]
     .sort((a, b) => a.from.localeCompare(b.from))
     .map((booking) => {
       const free = laneEnds.findIndex((end) => end < booking.from)
@@ -86,6 +99,16 @@ function assignLanes(bookings: Booking[]) {
       laneEnds[lane] = booking.to
       return { booking, lane }
     })
+  // Le texte peut déborder à droite jusqu'à la réservation suivante de la ligne.
+  return placed.map((item, index) => ({
+    ...item,
+    previous: placed
+      .slice(0, index)
+      .reverse()
+      .find(({ lane }) => lane === item.lane)?.booking,
+    next: placed.slice(index + 1).find(({ lane }) => lane === item.lane)
+      ?.booking.from,
+  }))
 }
 
 /** Colonnes communes à toutes les lignes : une par jour. */
@@ -96,7 +119,7 @@ function dayColumns(period: Period) {
 }
 
 const labelColumn =
-  "sticky left-0 z-10 w-28 shrink-0 border-r bg-background md:w-36"
+  "sticky left-0 z-20 w-28 shrink-0 border-r bg-background md:w-36"
 
 /** Repères derrière les barres : week-ends, débuts de mois et aujourd'hui. */
 function DayBands({
@@ -118,16 +141,19 @@ function DayBands({
         const isToday = day.date === today
         const weekend = day.weekend && view !== "annee"
         const monthStart = day.number === 1 && index > 0
-        if (!isToday && !weekend && !monthStart) return null
+        const weekStart = view === "mois" && day.monday && index > 0
+        if (!isToday && !weekend && !monthStart && !weekStart) return null
         return (
           <div
             key={day.date}
             style={{ gridColumn: index + 1, gridRow: 1 }}
             className={cn(
-              weekend && "bg-muted",
-              monthStart && "border-l",
+              weekend && "bg-muted/70",
+              (monthStart || weekStart) && "border-l",
               isToday &&
-                (view === "annee" ? "bg-primary/50" : "bg-status-taken-soft")
+                (view === "annee"
+                  ? "bg-primary"
+                  : "border-x border-primary/50 bg-primary/5")
             )}
           />
         )
@@ -164,7 +190,7 @@ function CalendarHeader({
                 gridColumn: `${month.index + 1} / span ${month.length}`,
               }}
               className={cn(
-                "h-10 min-w-0 cursor-pointer truncate px-1.5 text-left text-sm font-semibold outline-none first-letter:uppercase hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
+                "h-10 min-w-0 cursor-pointer truncate px-1 text-left text-[0.8125rem] font-semibold outline-none first-letter:uppercase hover:text-primary focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-inset",
                 month.index > 0 && "border-l",
                 month.date.slice(0, 7) === today.slice(0, 7) && "text-primary"
               )}
@@ -192,9 +218,8 @@ function CalendarHeader({
               aria-current={day.date === today ? "date" : undefined}
               className={cn(
                 "py-2 text-center text-[0.8125rem] tabular-nums",
-                day.weekend && "bg-muted",
-                day.date === today &&
-                  "bg-status-taken-soft font-bold text-primary"
+                day.weekend && "bg-muted/70 text-muted-foreground",
+                day.date === today && "font-bold text-primary"
               )}
             >
               <span
@@ -203,11 +228,84 @@ function CalendarHeader({
               >
                 {day.weekday}
               </span>
-              {day.number}
+              <span
+                className={cn(
+                  "mt-0.5 inline-flex h-6 min-w-6 items-center justify-center rounded-full text-sm font-semibold",
+                  day.date === today && "bg-primary text-primary-foreground"
+                )}
+              >
+                {day.number}
+              </span>
             </div>
           ))}
       </div>
     </div>
+  )
+}
+
+type Resource = "truckId" | "trailerId"
+
+/** Réservation en train d'être dessinée à la souris. */
+type Draft = {
+  resource: Resource
+  /** Ligne et jour où la souris a été enfoncée. */
+  startRow: string
+  startDay: number
+  row: string
+  day: number
+  /** Souris relâchée : la fenêtre de réservation est ouverte. */
+  open: boolean
+}
+
+/** Numéro du jour sous la souris, dans une ligne du calendrier. */
+function dayUnder(lane: Element, x: number, dayCount: number) {
+  const { left, width } = lane.getBoundingClientRect()
+  const day = Math.floor(((x - left) / width) * dayCount)
+  return Math.min(Math.max(day, 0), dayCount - 1)
+}
+
+/** Le cadre bleu qui suit la souris ; rouge si le véhicule est déjà pris. */
+function Ghost({
+  from,
+  length,
+  dayCount,
+  label,
+  blocked,
+}: {
+  from: number
+  length: number
+  dayCount: number
+  label?: string
+  blocked: boolean
+}) {
+  return (
+    <span
+      aria-hidden
+      data-ghost={blocked ? "pris" : "libre"}
+      style={{
+        left: `${(from / dayCount) * 100}%`,
+        width: `${(length / dayCount) * 100}%`,
+      }}
+      className={cn(
+        "pointer-events-none absolute inset-y-1 z-10 rounded-md border-2",
+        blocked
+          ? "border-status-alert bg-status-alert/15"
+          : "border-primary bg-primary/15"
+      )}
+    >
+      {label && (
+        <span
+          className={cn(
+            "absolute top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-xs font-semibold whitespace-nowrap text-white",
+            // Près du bord droit, l'étiquette s'aligne à droite pour rester visible.
+            from > dayCount * 0.7 ? "right-1" : "left-1",
+            blocked ? "bg-status-alert" : "bg-primary"
+          )}
+        >
+          {label}
+        </span>
+      )}
+    </span>
   )
 }
 
@@ -222,6 +320,8 @@ function CalendarRow({
   today,
   selectedId,
   onSelect,
+  create,
+  ghost,
 }: {
   title: string
   subtitle?: string
@@ -233,8 +333,15 @@ function CalendarRow({
   today: string
   selectedId: string | null
   onSelect: (id: string) => void
+  /** Véhicule de la ligne : on peut y dessiner une réservation. */
+  create?: { resource: Resource; id: string }
+  ghost?: React.ReactNode
 }) {
   const { teamInfo } = useSettings()
+  const [hover, setHover] = React.useState<number | null>(null)
+  const dayCount = period.days.length
+  const long = view === "annee" || view === "trimestre"
+
   return (
     <div className="flex border-t">
       <div
@@ -261,26 +368,88 @@ function CalendarRow({
         )}
       </div>
       <div
+        data-resource={create?.resource}
+        data-row={create?.id}
+        onPointerMove={(event) =>
+          setHover(
+            create &&
+              event.pointerType === "mouse" &&
+              !(event.target as Element).closest("button")
+              ? dayUnder(event.currentTarget, event.clientX, dayCount)
+              : null
+          )
+        }
+        onPointerLeave={() => setHover(null)}
         className={cn(
           "relative grid min-w-0 flex-1 content-center gap-y-1",
-          compact ? "auto-rows-[1.75rem] py-1.5" : "auto-rows-[2.25rem] py-3"
+          create && "cursor-cell",
+          compact || long
+            ? "auto-rows-[1.75rem] py-2"
+            : "auto-rows-[minmax(2.75rem,auto)] py-2"
         )}
         style={dayColumns(period)}
       >
         <DayBands view={view} period={period} today={today} />
-        {assignLanes(bookings).map(({ booking, lane }) => {
+        {ghost}
+        {!ghost && hover !== null && view !== "annee" && (
+          <span
+            aria-hidden
+            style={{
+              left: `${(hover / dayCount) * 100}%`,
+              width: `${100 / dayCount}%`,
+            }}
+            className="pointer-events-none absolute inset-y-1 flex items-center justify-center rounded-md bg-primary/10 text-primary"
+          >
+            {!long && <Plus className="size-4" />}
+          </span>
+        )}
+        {assignLanes(bookings).map(({ booking, lane, previous, next }) => {
           const start = booking.from < period.from ? period.from : booking.from
           const end = booking.to > period.to ? period.to : booking.to
           const length = daysBetween(start, end) + 1
-          const look = bookingStyle(booking, teamInfo)
-          const labelled = length >= calendarViews[view].labelFrom
+          const look = bookingStyle(booking, teamInfo, view === "annee")
+          const room = next && next <= period.to ? next : addDays(period.to, 1)
+          const space = daysBetween(start, room)
+          const label = view === "semaine" ? booking.title : booking.place
+          // Barre trop courte pour le nom : on l'écrit à droite, sinon à gauche.
+          // Sur l'année il y en a trop : le nom reste au survol.
+          const { fits } = calendarViews[view]
+          const inside = fits(label, length)
+          const fitsRight = !inside && fits(label, space - length)
+          // À gauche, le nom de la réservation d'avant peut déjà prendre de la place.
+          const before = daysBetween(
+            previous && previous.to >= period.from
+              ? addDays(previous.to, 1)
+              : period.from,
+            start
+          )
+          const taken =
+            previous &&
+            !fits(
+              previous.place,
+              daysBetween(
+                previous.from < period.from ? period.from : previous.from,
+                previous.to
+              ) + 1
+            )
+              ? previous.place
+              : ""
+          const left = !inside && !fitsRight && fits(taken + label, before)
+          // À défaut, un nom coupé à droite vaut mieux que rien.
+          const right =
+            fitsRight ||
+            (view === "trimestre" && !inside && !left && space - length >= 8)
+          const detail =
+            booking.kind === "immobilisé"
+              ? "Immobilisé"
+              : booking.team && teamInfo(booking.team).label
 
           return (
             <button
               key={booking.id}
               type="button"
-              onClick={() => onSelect(booking.id)}
-              aria-pressed={booking.id === selectedId}
+              onClick={() => onSelect(booking.group)}
+              aria-pressed={booking.group === selectedId}
               aria-label={`${title}, ${booking.title}, ${formatPeriod(booking.from, booking.to)}, ${kindLabels[booking.kind]}`}
               title={`${booking.title}, ${formatPeriod(booking.from, booking.to)}`}
               style={{
@@ -289,8 +458,7 @@ function CalendarRow({
                 ...look.style,
               }}
               className={cn(
-                "relative cursor-pointer truncate border text-left text-[0.8125rem] font-semibold transition-[filter,translate,box-shadow] duration-200 outline-none hover:z-10 hover:shadow-md hover:brightness-95 focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:z-10 aria-pressed:ring-2 aria-pressed:ring-foreground motion-safe:hover:-translate-y-0.5",
-                labelled && "px-1.5",
+                "relative flex cursor-pointer flex-col items-start justify-center border text-left transition-[filter,translate] duration-200 outline-none hover:z-10 hover:brightness-95 focus-visible:z-10 focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:z-10 aria-pressed:ring-2 aria-pressed:ring-foreground motion-safe:hover:-translate-y-0.5",
                 view === "annee" ? "min-w-2" : "mx-px min-w-0",
                 booking.from >= period.from &&
                   (view === "annee" ? "rounded-l-sm" : "rounded-l-md"),
@@ -299,7 +467,39 @@ function CalendarRow({
                 look.className
               )}
             >
-              {labelled && (view === "semaine" ? booking.title : booking.place)}
+              {(inside || right || left) && (
+                <span
+                  className={cn(
+                    "leading-tight",
+                    inside
+                      ? "sticky left-28 max-w-full py-1 pr-1 pl-2.5 md:left-36"
+                      : right
+                        ? "absolute left-full pl-1.5"
+                        : "absolute right-full pr-1.5 text-right"
+                  )}
+                  style={
+                    inside
+                      ? undefined
+                      : {
+                          width: `${((right ? space - length : before) / length) * 100}%`,
+                        }
+                  }
+                >
+                  <span
+                    className={cn(
+                      "text-[0.8125rem] font-semibold",
+                      inside && !long && !compact
+                        ? "line-clamp-2"
+                        : "block truncate"
+                    )}
+                  >
+                    {label}
+                  </span>
+                  {!long && !compact && (
+                    <span className="block truncate text-xs">{detail}</span>
+                  )}
+                </span>
+              )}
             </button>
           )
         })}
@@ -367,50 +567,67 @@ function DayLoadRow({
   )
 }
 
-function Legend() {
+/** Seulement les états et les équipes à l'écran ; en mois et en semaine, l'équipe est déjà écrite sur les barres. */
+function Legend({
+  bookings,
+  view,
+}: {
+  bookings: Booking[]
+  view: CalendarView
+}) {
+  const withTeams = view === "annee" || view === "trimestre"
   const { teamNames, teamInfo } = useSettings()
-  const states = [
-    { label: "Demande en attente", kind: "en attente", team: null },
-    {
-      label: "Immobilisé (panne, CT, révision)",
-      kind: "immobilisé",
-      team: null,
-    },
-    { label: "Terminé, en plus pâle", kind: "terminé", team: "CEL & PARA" },
-  ] as const
+  const shownTeams = teamNames.filter(
+    (team) => withTeams && bookings.some((booking) => booking.team === team)
+  )
+  const states = (
+    [
+      ["à venir", "Réservé"],
+      ["en attente", "En attente"],
+      ["terminé", "Terminé"],
+      ["immobilisé", "Immobilisé"],
+    ] as const
+  ).filter(([kind]) =>
+    bookings.some(
+      (booking) =>
+        booking.kind === kind ||
+        (kind === "à venir" && booking.kind === "en cours")
+    )
+  )
+  if (bookings.length === 0) return null
 
   return (
-    <Disclosure label="Légende des couleurs" className="mt-2">
-      <ul className="flex flex-wrap gap-x-5 gap-y-2 pb-2 text-sm">
-        {teamNames.map((team) => (
-          <li key={team}>
-            <TeamLabel team={team} />
-          </li>
-        ))}
-        {states.map(({ label, ...state }) => {
-          const look = bookingStyle(state, teamInfo)
+    <div className="mt-4 flex flex-wrap gap-x-8 gap-y-2 text-sm">
+      {shownTeams.length > 0 && (
+        <ul aria-label="Équipes" className="flex flex-wrap gap-x-4 gap-y-1.5">
+          {shownTeams.map((team) => (
+            <li key={team}>
+              <TeamLabel team={team} />
+            </li>
+          ))}
+        </ul>
+      )}
+      <ul aria-label="États" className="flex flex-wrap gap-x-4 gap-y-1.5">
+        {states.map(([kind, label]) => {
+          // Gris neutre : ici seule la forme compte.
+          const look = bookingStyle(
+            { kind, team: "neutre" },
+            () => ({ ...teamInfo(""), color: "#6b7280" }),
+            view === "annee"
+          )
           return (
-            <li key={label} className="flex items-center gap-2">
+            <li key={kind} className="flex items-center gap-2">
               <span
                 aria-hidden
-                className={cn("h-3.5 w-5 rounded-[4px] border", look.className)}
+                className={cn("h-4 w-7 rounded-[4px] border", look.className)}
                 style={look.style}
               />
               {label}
             </li>
           )
         })}
-        <li className="flex items-center gap-2">
-          <span
-            aria-hidden
-            className="flex h-4 w-5 items-center justify-center rounded-[4px] bg-status-alert text-xs font-semibold text-white"
-          >
-            0
-          </span>
-          Plus de demandes que de camions
-        </li>
       </ul>
-    </Disclosure>
+    </div>
   )
 }
 
@@ -450,17 +667,125 @@ function Planning({ today }: { today: string }) {
     setSelectedId(null)
   }
 
-  const bookings = getBookings(trucks, reservations)
+  const bookings = getBookings(trucks, reservations, today)
   const visible = bookings.filter(
     (booking) => booking.from <= period.to && booking.to >= period.from
   )
+  const shownHere = (booking: Booking) =>
+    !site ||
+    trucks.some((truck) => truck.id === booking.truckId && inSite(truck))
   const unassigned = visible.filter((booking) => booking.truckId === null)
-  const selected = visible.find((booking) => booking.id === selectedId)
-  const selectedTruck = trucks.find((truck) => truck.id === selected?.truckId)
-  const selectedTrailer = trailers.find(
-    (trailer) => trailer.id === selected?.trailerId
-  )
+  // Une réservation de plusieurs camions : une barre par camion, un seul détail.
+  const selection = visible.filter((booking) => booking.group === selectedId)
+  const selected = selection[0]
+  const unassignedCount = selection.filter(({ truckId }) => !truckId).length
+  const selectedNames = [
+    ...trucks
+      .filter(({ id }) => selection.some(({ truckId }) => truckId === id))
+      .map(({ name }) => name),
+    ...(unassignedCount > 0
+      ? [
+          unassignedCount > 1
+            ? `${unassignedCount} camions à attribuer`
+            : "Camion à attribuer",
+        ]
+      : []),
+    ...trailers
+      .filter(({ id }) => selection.some(({ trailerId }) => trailerId === id))
+      .map(({ name }) => name.toLowerCase()),
+  ]
   const loads = period.days.map((day) => getDayLoad(trucks, bookings, day.date))
+
+  // Dessiner une réservation : on appuie sur un jour libre et on tire,
+  // vers la droite pour la durée, vers le bas pour prendre plusieurs camions.
+  const [draft, setDraft] = React.useState<Draft | null>(null)
+  const drawing = draft !== null && !draft.open
+  React.useEffect(() => {
+    if (!drawing) return
+    const cancel = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDraft(null)
+    }
+    window.addEventListener("keydown", cancel)
+    return () => window.removeEventListener("keydown", cancel)
+  }, [drawing])
+
+  const shownTrucks = trucks.filter(inSite)
+  const draftFrom = draft ? Math.min(draft.startDay, draft.day) : 0
+  const draftTo = draft ? Math.max(draft.startDay, draft.day) : 0
+  const draftDates = {
+    from: period.days[draftFrom]!.date,
+    to: period.days[draftTo]!.date,
+  }
+  const draftRows = (() => {
+    if (!draft) return []
+    if (draft.resource === "trailerId") return [draft.startRow]
+    const ids = shownTrucks.map(({ id }) => id)
+    const edges = [ids.indexOf(draft.startRow), ids.indexOf(draft.row)]
+    return ids.slice(Math.min(...edges), Math.max(...edges) + 1)
+  })()
+
+  function startDraft(event: React.PointerEvent<HTMLDivElement>) {
+    const target = event.target as Element
+    const lane = target.closest<HTMLElement>("[data-row]")
+    if (event.button !== 0 || !lane || target.closest("button")) return
+    // Au doigt, tirer fait défiler le calendrier : seul un appui crée une réservation.
+    if (event.pointerType === "mouse")
+      event.currentTarget.setPointerCapture(event.pointerId)
+    const row = lane.dataset.row!
+    const day = dayUnder(lane, event.clientX, dayCount)
+    setSelectedId(null)
+    setDraft({
+      resource: lane.dataset.resource as Resource,
+      startRow: row,
+      startDay: day,
+      row,
+      day,
+      open: false,
+    })
+  }
+
+  function moveDraft(event: React.PointerEvent<HTMLDivElement>) {
+    if (!drawing || event.pointerType !== "mouse") return
+    const lanes = [
+      ...event.currentTarget.querySelectorAll<HTMLElement>(
+        `[data-resource="${draft.resource}"]`
+      ),
+    ]
+    if (!lanes[0]) return
+    const day = dayUnder(lanes[0], event.clientX, dayCount)
+    const over = lanes.find((lane) => {
+      const { top, bottom } = lane.getBoundingClientRect()
+      return event.clientY >= top && event.clientY <= bottom
+    })
+    setDraft(
+      (current) =>
+        current && { ...current, day, row: over?.dataset.row ?? current.row }
+    )
+  }
+
+  function rowDraft(resource: Resource, id: string) {
+    if (draft?.resource !== resource || !draftRows.includes(id)) return {}
+    return {
+      ghost: (
+        <Ghost
+          from={draftFrom}
+          length={draftTo - draftFrom + 1}
+          dayCount={dayCount}
+          label={
+            id === draftRows[0]
+              ? draftFrom === draftTo
+                ? formatDate(draftDates.from)
+                : formatPeriod(draftDates.from, draftDates.to)
+              : undefined
+          }
+          blocked={Boolean(
+            findConflict(bookings, resource, id, draftDates.from, draftDates.to)
+          )}
+        />
+      ),
+    }
+  }
+
   const rowProps = {
     view,
     period,
@@ -524,10 +849,17 @@ function Planning({ today }: { today: string }) {
           <SiteFilter value={site} onChange={setSite} />
         </div>
       </div>
-      <Legend />
+      <Legend bookings={visible.filter(shownHere)} view={view} />
 
       <div ref={scroller} className="relative mt-2 overflow-x-auto">
         <div
+          className="select-none"
+          onPointerDown={startDraft}
+          onPointerMove={moveDraft}
+          onPointerUp={() =>
+            setDraft((current) => current && { ...current, open: true })
+          }
+          onPointerCancel={() => setDraft(null)}
           style={{
             minWidth: `${9 + dayCount * calendarViews[view].dayWidth}rem`,
           }}
@@ -557,12 +889,14 @@ function Planning({ today }: { today: string }) {
               {...rowProps}
             />
           )}
-          {trucks.filter(inSite).map((truck) => (
+          {shownTrucks.map((truck) => (
             <CalendarRow
               key={truck.id}
               title={truck.name}
               subtitle={truck.site}
               href={`/camions/${truck.id}`}
+              create={{ resource: "truckId", id: truck.id }}
+              {...rowDraft("truckId", truck.id)}
               bookings={visible.filter(
                 (booking) => booking.truckId === truck.id
               )}
@@ -595,6 +929,8 @@ function Planning({ today }: { today: string }) {
                   title={trailer.name}
                   subtitle={trailer.site}
                   compact
+                  create={{ resource: "trailerId", id: trailer.id }}
+                  {...rowDraft("trailerId", trailer.id)}
                   bookings={visible.filter(
                     (booking) => booking.trailerId === trailer.id
                   )}
@@ -603,6 +939,22 @@ function Planning({ today }: { today: string }) {
               ))}
         </div>
       </div>
+
+      <ReservationDialog
+        open={Boolean(draft?.open)}
+        onOpenChange={(open) => {
+          if (!open) setDraft(null)
+        }}
+        defaults={{
+          ...draftDates,
+          [draft?.resource === "trailerId" ? "trailerIds" : "truckIds"]:
+            draftRows,
+        }}
+        onAdded={(id) => {
+          setDraft(null)
+          setSelectedId(id)
+        }}
+      />
 
       <div
         aria-live="polite"
@@ -618,9 +970,8 @@ function Planning({ today }: { today: string }) {
                 {selected.title}
               </p>
               <p className="mt-0.5 text-[0.9375rem]">
-                {selectedTruck?.name ?? "Camion à attribuer"}
-                {selectedTrailer && ` et ${selectedTrailer.name.toLowerCase()}`}
-                , {formatPeriod(selected.from, selected.to)}
+                {formatList(selectedNames)},{" "}
+                {formatPeriod(selected.from, selected.to)}
               </p>
               <p className="mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                 {selected.team && <TeamLabel team={selected.team} />}

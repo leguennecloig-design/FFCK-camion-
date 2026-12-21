@@ -31,7 +31,7 @@ import {
   VehiclePicker,
 } from "@/components/vehicle-picker"
 import { useToday } from "@/hooks/use-today"
-import { daysBetween, formatDate, formatPeriod } from "@/lib/format"
+import { daysBetween, formatDate, formatList, formatPeriod } from "@/lib/format"
 import {
   findConflict,
   findOverloads,
@@ -46,19 +46,23 @@ function duration(from: string, to: string) {
   return `${days} jour${days > 1 ? "s" : ""}`
 }
 
-/** Petite image du camion attribué, ou une place vide à pointillés. */
+/** Images des véhicules attribués, ou une place vide à pointillés. */
 function VehicleThumb({
-  truck,
-  trailer,
+  trucks,
+  trailers,
+  count,
 }: {
-  truck?: Truck
-  trailer?: Trailer
+  trucks: Truck[]
+  trailers: Trailer[]
+  count: number
 }) {
+  const [truck, ...others] = trucks
+  const [trailer] = trailers
   return (
     <span className="hidden w-60 shrink-0 items-center gap-2.5 sm:flex">
       <span
         className={cn(
-          "flex h-10 w-16 shrink-0 items-end justify-center rounded-md px-1 pb-1",
+          "relative flex h-10 w-16 shrink-0 items-end justify-center rounded-md px-1 pb-1",
           truck ? "bg-stage" : "border border-dashed border-foreground/25"
         )}
       >
@@ -71,6 +75,14 @@ function VehicleThumb({
             sizes="64px"
             className="h-auto w-full transition-transform duration-500 motion-safe:group-hover/sum:translate-x-1"
           />
+        )}
+        {others.length > 0 && (
+          <span
+            aria-hidden
+            className="absolute -top-1.5 -left-1.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-primary px-1 text-[0.6875rem] font-bold text-primary-foreground tabular-nums"
+          >
+            {trucks.length}
+          </span>
         )}
       </span>
       {trailer && (
@@ -88,15 +100,19 @@ function VehicleThumb({
       <span className="min-w-0 text-sm leading-tight">
         <span
           className={cn(
-            "block truncate font-semibold",
+            "line-clamp-2 font-semibold",
             !truck && "text-muted-foreground"
           )}
         >
-          {truck?.name ?? "À attribuer"}
+          {truck
+            ? formatList(trucks.map(({ name }) => name))
+            : count > 1
+              ? `${count} camions à attribuer`
+              : "À attribuer"}
         </span>
         {trailer && (
           <span className="block truncate text-muted-foreground">
-            + {trailer.name}
+            + {formatList(trailers.map(({ name }) => name))}
           </span>
         )}
       </span>
@@ -107,14 +123,14 @@ function VehicleThumb({
 function ReservationRow({
   reservation,
   muted = false,
-  truck,
-  trailer,
+  trucks,
+  trailers,
   children,
 }: {
   reservation: Reservation
   muted?: boolean
-  truck?: Truck
-  trailer?: Trailer
+  trucks: Truck[]
+  trailers: Trailer[]
   children: React.ReactNode
 }) {
   return (
@@ -138,16 +154,29 @@ function ReservationRow({
           , {reservation.requester}
         </>
       }
-      aside={<VehicleThumb truck={truck} trailer={trailer} />}
+      aside={
+        <VehicleThumb
+          trucks={trucks}
+          trailers={trailers}
+          count={reservation.truckCount}
+        />
+      }
     >
       <div className="grid gap-5 sm:pl-[4.5rem]">
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <TeamLabel team={reservation.team} />
           <span className="text-muted-foreground">
-            {reservation.manual
-              ? `Ajoutée par toi le ${formatDate(reservation.requestedOn)}`
-              : `${reservation.club}, demandé le ${formatDate(reservation.requestedOn)}`}
+            {reservation.manual ? "Ajoutée par toi" : "Demandé"} le{" "}
+            {formatDate(reservation.requestedOn)}
           </span>
+          {reservation.email && (
+            <a
+              href={`mailto:${reservation.email}`}
+              className="rounded-sm font-medium text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              {reservation.email}
+            </a>
+          )}
         </div>
         {reservation.refusalReason && (
           <p className="rounded-lg bg-muted px-4 py-3 text-sm">
@@ -235,7 +264,7 @@ function OverloadNotice() {
 
   const overloads = findOverloads(
     trucks,
-    getBookings(trucks, reservations),
+    getBookings(trucks, reservations, today),
     today
   )
   return overloads.map(({ from, to, missing }) => (
@@ -261,7 +290,8 @@ function PendingReservation({
 }) {
   const { trucks, trailers } = useTrucks()
   const { reservations, accept, refuse } = useReservations()
-  const bookings = getBookings(trucks, reservations)
+  const today = useToday()
+  const bookings = getBookings(trucks, reservations, today)
   const conflictFor =
     (resource: "truckId" | "trailerId") => (candidate: string) =>
       findConflict(
@@ -272,55 +302,63 @@ function PendingReservation({
         reservation.to
       )
 
-  // Le véhicule demandé n'est proposé que s'il est encore libre.
-  const freeOrEmpty = (resource: "truckId" | "trailerId") => {
-    const id = reservation[resource]
-    return id && !conflictFor(resource)(id) ? id : ""
-  }
-  const [truckId, setTruckId] = React.useState(() => freeOrEmpty("truckId"))
-  const [trailerId, setTrailerId] = React.useState(() =>
-    freeOrEmpty("trailerId")
+  // Les véhicules demandés ne sont proposés que s'ils sont encore libres.
+  const [truckIds, setTruckIds] = React.useState(reservation.truckIds)
+  const [trailerIds, setTrailerIds] = React.useState(reservation.trailerIds)
+  const chosenTrucks = truckIds.filter((id) => !conflictFor("truckId")(id))
+  const chosenTrailers = trailerIds.filter(
+    (id) => !conflictFor("trailerId")(id)
   )
 
-  const truck = trucks.find((candidate) => candidate.id === truckId)
-  const trailer = trailers.find((candidate) => candidate.id === trailerId)
-  const conflict = truck && conflictFor("truckId")(truck.id)
-  const trailerConflict = trailerId && conflictFor("trailerId")(trailerId)
   const who = `${reservation.requester}, ${reservation.action.toLowerCase()} à ${reservation.place}`
-  const wanted = trucks.find(
-    (candidate) => candidate.id === reservation.truckId
-  )
+  const wanted = trucks.filter(({ id }) => reservation.truckIds.includes(id))
+  const missing = wanted.filter(({ id }) => conflictFor("truckId")(id))
+  const several = reservation.truckCount > 1
 
   return (
-    <ReservationRow reservation={reservation} truck={truck} trailer={trailer}>
+    <ReservationRow
+      reservation={reservation}
+      trucks={trucks.filter(({ id }) => chosenTrucks.includes(id))}
+      trailers={trailers.filter(({ id }) => chosenTrailers.includes(id))}
+    >
       <div className="grid gap-3">
         <p className="text-sm font-medium">
-          Camion
-          {wanted && (
+          {several
+            ? `Camions (${chosenTrucks.length} sur ${reservation.truckCount} demandés)`
+            : "Camion"}
+          {wanted.length > 0 && (
             <span className="font-normal text-muted-foreground">
               {" "}
-              (le demandeur voulait {wanted.name}
-              {wanted.id !== truckId && ", pas libre sur ces dates"})
+              (le demandeur voulait {formatList(wanted.map(({ name }) => name))}
+              {missing.length > 0 &&
+                (wanted.length > 1
+                  ? `, pas libre sur ces dates : ${formatList(missing.map(({ name }) => name))}`
+                  : ", pas libre sur ces dates")}
+              )
             </span>
           )}
         </p>
         <VehiclePicker
-          label="Camion attribué"
+          label="Camions attribués"
           name={`truck-${reservation.id}`}
           options={truckOptions(trucks, conflictFor("truckId"))}
-          value={conflict ? "" : truckId}
-          onChange={setTruckId}
-          className="lg:grid-cols-6"
+          max={reservation.truckCount}
+          value={chosenTrucks}
+          onChange={(ids) => {
+            setTruckIds(ids)
+            setTrailerIds(chosenTrailers.slice(0, Math.max(1, ids.length)))
+          }}
+          wide
         />
-        <p className="mt-2 text-sm font-medium">Remorque</p>
+        <p className="mt-2 text-sm font-medium">Remorque (facultatif)</p>
         <VehiclePicker
-          label="Remorque"
+          label="Remorques"
           name={`trailer-${reservation.id}`}
-          noneLabel="Sans remorque"
           options={trailerOptions(trailers, conflictFor("trailerId"))}
-          value={trailerConflict ? "" : trailerId}
-          onChange={setTrailerId}
-          className="sm:grid-cols-4"
+          max={Math.max(1, chosenTrucks.length)}
+          value={chosenTrailers}
+          onChange={setTrailerIds}
+          wide
         />
         <div className="mt-3 flex gap-2 sm:max-w-sm">
           <RefuseDialog
@@ -332,9 +370,9 @@ function PendingReservation({
           />
           <Button
             className="h-10 flex-1 px-4"
-            disabled={!truck || Boolean(conflict || trailerConflict)}
+            disabled={chosenTrucks.length === 0}
             onClick={() => {
-              accept(reservation.id, truckId, trailerId || null)
+              accept(reservation.id, chosenTrucks, chosenTrailers)
               onDone(`Demande acceptée : ${who}.`)
             }}
           >
@@ -356,17 +394,14 @@ function HandledReservation({
 }) {
   const { trucks, trailers } = useTrucks()
   const { reopen } = useReservations()
-  const truck = trucks.find((candidate) => candidate.id === reservation.truckId)
-  const trailer = trailers.find(
-    (candidate) => candidate.id === reservation.trailerId
-  )
-
   return (
     <ReservationRow
       reservation={reservation}
       muted={reservation.status === "refusée"}
-      truck={truck}
-      trailer={trailer}
+      trucks={trucks.filter(({ id }) => reservation.truckIds.includes(id))}
+      trailers={trailers.filter(({ id }) =>
+        reservation.trailerIds.includes(id)
+      )}
     >
       <Button
         variant="outline"

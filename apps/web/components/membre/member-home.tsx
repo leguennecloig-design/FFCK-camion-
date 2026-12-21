@@ -11,11 +11,15 @@ import { useReservations } from "@/components/reservations-provider"
 import { ToneBadge, type Tone } from "@/components/status-badge"
 import { TruckStage } from "@/components/truck-stage"
 import { useTrucks } from "@/components/trucks-provider"
+import { useMember } from "@/hooks/use-member"
 import { useToday } from "@/hooks/use-today"
-import { daysBetween, formatDate, formatPeriod } from "@/lib/format"
-import { currentMember } from "@/lib/member"
-import type { ReservationStatus } from "@/lib/reservations"
-import { truckModels, type Truck } from "@/lib/trucks"
+import { daysBetween, formatDate, formatList, formatPeriod } from "@/lib/format"
+import {
+  findReservationTrip,
+  type Reservation,
+  type ReservationStatus,
+} from "@/lib/reservations"
+import { tripTitle, truckModels, type Truck } from "@/lib/trucks"
 
 const statusLook: Record<ReservationStatus, { label: string; tone: Tone }> = {
   "en attente": { label: "En attente", tone: "orange" },
@@ -100,34 +104,43 @@ function TruckHero({
 
 export function MemberHome() {
   const today = useToday()
+  const member = useMember()
   const { trucks, trailers } = useTrucks()
   const { reservations } = useReservations()
   if (!today) return null
 
   const mine = reservations
-    .filter((item) => item.requester === currentMember.name)
+    .filter((item) => item.email === member.email)
     .sort((a, b) => a.from.localeCompare(b.from))
   const current = trucks.find((truck) =>
     truck.trips.some(
-      (trip) => trip.endKm === null && trip.driver === currentMember.name
+      (trip) => trip.endKm === null && trip.driverEmail === member.email
     )
   )
   const currentTrip = current?.trips.find((trip) => trip.endKm === null)
+  // Les camions d'une réservation qui n'ont pas encore été pris.
+  const trucksToTake = (item: Reservation) =>
+    trucks.filter(
+      (truck) =>
+        item.truckIds.includes(truck.id) && !findReservationTrip(truck, item)
+    )
   const next = mine.find(
-    (item) => item.status === "acceptée" && item.to >= today && item.truckId
+    (item) =>
+      item.status === "acceptée" &&
+      item.to >= today &&
+      trucksToTake(item).length > 0
   )
-  const nextTruck = trucks.find((truck) => truck.id === next?.truckId)
-  const nextTrailer = trailers.find((trailer) => trailer.id === next?.trailerId)
-  const firstName = currentMember.name.split(" ")[0]
+  const nextTrucks = next ? trucksToTake(next) : []
+  const nextTrailers = trailers.filter(({ id }) =>
+    next?.trailerIds.includes(id)
+  )
+  const firstName = member.name.split(" ")[0]
 
   return (
     <>
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
         Bonjour {firstName}
       </h1>
-      <p className="mt-1 text-[0.9375rem] text-muted-foreground">
-        {currentMember.club}
-      </p>
 
       <div className="mt-5">
         {current && currentTrip ? (
@@ -140,7 +153,7 @@ export function MemberHome() {
               <>
                 <span className="flex items-center gap-1.5">
                   <MapPin aria-hidden className="size-4" />
-                  {currentTrip.action} à {currentTrip.place}
+                  {tripTitle(currentTrip)}
                 </span>
                 <span>Retour prévu le {formatDate(currentTrip.to)}</span>
               </>
@@ -151,12 +164,12 @@ export function MemberHome() {
               </BigAction>
             }
           />
-        ) : next && nextTruck ? (
+        ) : next && nextTrucks[0] ? (
           <TruckHero
-            truck={nextTruck}
+            truck={nextTrucks[0]}
             moving={false}
-            eyebrow={`Ton prochain camion, ${when(today, next.from)}`}
-            title={nextTruck.name}
+            eyebrow={`${nextTrucks.length > 1 ? "Tes prochains camions" : "Ton prochain camion"}, ${when(today, next.from)}`}
+            title={formatList(nextTrucks.map(({ name }) => name))}
             lines={
               <>
                 <span className="flex items-center gap-1.5">
@@ -165,7 +178,8 @@ export function MemberHome() {
                 </span>
                 <span>
                   {formatPeriod(next.from, next.to)}
-                  {nextTrailer && `, avec ${nextTrailer.name.toLowerCase()}`}
+                  {nextTrailers.length > 0 &&
+                    `, avec ${formatList(nextTrailers.map(({ name }) => name.toLowerCase()))}`}
                 </span>
               </>
             }
@@ -207,8 +221,8 @@ export function MemberHome() {
           <ul className="mt-2">
             {mine.map((item, index) => {
               const look = statusLook[item.status]
-              const truck = trucks.find(
-                (candidate) => candidate.id === item.truckId
+              const given = trucks.filter(({ id }) =>
+                item.truckIds.includes(id)
               )
               return (
                 <li
@@ -230,7 +244,10 @@ export function MemberHome() {
                     </div>
                     <p className="mt-0.5 text-sm text-muted-foreground">
                       {formatPeriod(item.from, item.to)}
-                      {item.status === "acceptée" && truck && `, ${truck.name}`}
+                      {item.status === "acceptée"
+                        ? given.length > 0 &&
+                          `, ${formatList(given.map(({ name }) => name))}`
+                        : item.truckCount > 1 && `, ${item.truckCount} camions`}
                     </p>
                     {item.refusalReason && (
                       <p className="mt-1.5 rounded-md bg-muted px-2.5 py-1.5 text-sm">

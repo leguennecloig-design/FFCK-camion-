@@ -1,6 +1,6 @@
 "use client"
 
-import { ChevronLeft, Plus, Wrench } from "lucide-react"
+import { ChevronLeft, Plus } from "lucide-react"
 import Link from "next/link"
 
 import { Button } from "@workspace/ui/components/button"
@@ -11,10 +11,12 @@ import { AppTabsList, AppTabsTrigger } from "@/components/app-tabs"
 import { Disclosure, DisclosureRow, ShortList } from "@/components/disclosure"
 import { FormDialog } from "@/components/form-dialog"
 import { Select } from "@/components/form-fields"
+import { ImmobilizeDialog } from "@/components/immobilize-dialog"
 import { LicensePlate } from "@/components/license-plate"
 import { PageTitle } from "@/components/page-title"
 import { NewReservationDialog } from "@/components/new-reservation-dialog"
 import { QrCodeDialog } from "@/components/qr-code-dialog"
+import { ReportIssueDialog } from "@/components/report-issue-dialog"
 import { ToneBadge, TruckStatusBadge } from "@/components/status-badge"
 import { TeamLabel } from "@/components/team-swatch"
 import { EditTruckDialog } from "@/components/truck-form-dialog"
@@ -25,9 +27,13 @@ import { useToday } from "@/hooks/use-today"
 import { checkDate, checkServiceKm, type Due } from "@/lib/alerts"
 import { formatDate, formatKm, formatPeriod } from "@/lib/format"
 import {
+  endDowntime,
+  issueLabels,
   issueStatuses,
+  tripTitle,
   truckModels,
   type IssueStatus,
+  type Trip,
   type Truck,
 } from "@/lib/trucks"
 
@@ -148,7 +154,7 @@ function Summary({ truck }: { truck: Truck }) {
         {current && (
           <div className="rounded-lg bg-status-taken-soft px-4 py-3 text-status-taken">
             <p className="font-semibold">
-              {current.driver}, {current.action.toLowerCase()} à {current.place}
+              {current.driver}, {tripTitle(current)}
             </p>
             <p className="mt-0.5 text-sm">
               Retour prévu le {formatDate(current.to)}
@@ -188,10 +194,15 @@ function Logbook({ truck }: { truck: Truck }) {
     <ShortList limit={5}>
       {truck.trips.map((trip) => (
         <DisclosureRow
-          key={`${trip.from}-${trip.driver}`}
+          key={trip.id}
           group="carnet"
-          title={`${trip.action} à ${trip.place}`}
-          detail={`${formatPeriod(trip.from, trip.to)}, ${trip.driver}`}
+          title={tripTitle(trip)}
+          detail={
+            <>
+              {formatPeriod(trip.from, trip.to)}, {trip.driver}
+              <OdometerGap trip={trip} />
+            </>
+          }
           aside={
             trip.endKm === null ? (
               <ToneBadge tone="blue">En cours</ToneBadge>
@@ -221,6 +232,20 @@ function Logbook({ truck }: { truck: Truck }) {
         </DisclosureRow>
       ))}
     </ShortList>
+  )
+}
+
+/** Le compteur ne correspondait pas au dernier relevé : ces km ne sont pas ceux du conducteur. */
+function OdometerGap({ trip }: { trip: Trip }) {
+  if (trip.previousKm === undefined) return null
+  const gap = trip.startKm - trip.previousKm
+  return (
+    <span className="mt-0.5 block font-medium text-status-service">
+      {gap > 0
+        ? `${formatKm(gap)} km non déclarés avant ce trajet`
+        : `Compteur corrigé de ${formatKm(-gap)} km en moins`}{" "}
+      ({formatKm(trip.previousKm)} km au relevé précédent)
+    </span>
   )
 }
 
@@ -340,58 +365,7 @@ function Maintenance({ truck }: { truck: Truck }) {
             })
           }}
         />
-        <FormDialog
-          title="Immobiliser le camion"
-          submitLabel="Immobiliser"
-          trigger={
-            <Button variant="outline" className="h-10 px-3.5">
-              <Wrench aria-hidden />
-              Immobiliser
-            </Button>
-          }
-          fields={[
-            {
-              name: "reason",
-              label: "Raison (contrôle technique, révision, panne…)",
-              required: "Indique la raison.",
-              wide: true,
-            },
-            {
-              name: "from",
-              label: "Du",
-              type: "date",
-              defaultValue: today,
-              required: "Indique le début.",
-            },
-            {
-              name: "to",
-              label: "Au",
-              type: "date",
-              required: "Indique la fin prévue.",
-            },
-          ]}
-          validate={({ text }): Record<string, string> =>
-            text("to") < text("from")
-              ? { to: "La fin doit être après le début." }
-              : {}
-          }
-          onSubmit={({ text }) => {
-            const downtime = {
-              from: text("from"),
-              to: text("to"),
-              reason: text("reason"),
-            }
-            const now = today && downtime.from <= today && downtime.to >= today
-            updateTruck(truck.id, {
-              downtimes: [...truck.downtimes, downtime].sort((a, b) =>
-                a.from.localeCompare(b.from)
-              ),
-              // Un camion dehors reste « pris » tant qu'il n'est pas rendu.
-              ...(now &&
-                truck.status === "disponible" && { status: "maintenance" }),
-            })
-          }}
-        />
+        <ImmobilizeDialog truck={truck} />
       </TabHeader>
 
       {truck.downtimes.length > 0 && (
@@ -410,22 +384,13 @@ function Maintenance({ truck }: { truck: Truck }) {
                   <Button
                     variant="outline"
                     className="h-10 px-3.5"
-                    onClick={() => {
-                      const downtimes = truck.downtimes.filter(
-                        (other) => other !== downtime
+                    disabled={!today}
+                    onClick={() =>
+                      updateTruck(
+                        truck.id,
+                        endDowntime(truck, downtime, today!)
                       )
-                      const free =
-                        today &&
-                        truck.status === "maintenance" &&
-                        covers(today) &&
-                        !downtimes.some(
-                          ({ from, to }) => from <= today && to >= today
-                        )
-                      updateTruck(truck.id, {
-                        downtimes,
-                        ...(free && { status: "disponible" }),
-                      })
-                    }}
+                    }
                   >
                     {today && covers(today) ? "Remettre en service" : "Annuler"}
                   </Button>
@@ -462,64 +427,14 @@ function Maintenance({ truck }: { truck: Truck }) {
 
 function Issues({ truck }: { truck: Truck }) {
   const { updateTruck } = useTrucks()
-  const today = useToday()
 
   return (
     <>
       <TabHeader>
-        <FormDialog
-          title="Signaler un problème"
-          submitLabel="Signaler"
-          trigger={
-            <Button className="h-10 px-3.5">
-              <Plus
-                aria-hidden
-                className="transition-transform duration-300 group-hover/button:rotate-90 motion-reduce:transition-none"
-              />
-              Signaler un problème
-            </Button>
-          }
-          fields={[
-            {
-              name: "description",
-              label: "Description",
-              type: "textarea",
-              required: "Décris le problème.",
-              wide: true,
-            },
-            {
-              name: "author",
-              label: "Signalé par",
-              required: "Indique qui signale.",
-              wide: true,
-            },
-            {
-              name: "photo",
-              label: "Photo (facultatif)",
-              type: "file",
-              accept: "image/*",
-              wide: true,
-            },
-          ]}
-          onSubmit={({ text, file }) => {
-            const photo = file("photo")
-            updateTruck(truck.id, {
-              issues: [
-                {
-                  date: today!,
-                  description: text("description"),
-                  author: text("author"),
-                  status: "ouvert",
-                  photo: photo && URL.createObjectURL(photo),
-                },
-                ...truck.issues,
-              ],
-            })
-          }}
-        />
+        <ReportIssueDialog truck={truck} />
       </TabHeader>
       {truck.issues.length === 0 ? (
-        <Empty>Aucun problème signalé.</Empty>
+        <Empty>Aucun problème technique signalé.</Empty>
       ) : (
         <ul>
           {truck.issues.map((issue) => (
@@ -573,7 +488,7 @@ function Issues({ truck }: { truck: Truck }) {
                 >
                   {issueStatuses.map((status) => (
                     <option key={status} value={status}>
-                      {status[0]!.toUpperCase() + status.slice(1)}
+                      {issueLabels[status]}
                     </option>
                   ))}
                 </Select>
@@ -676,7 +591,7 @@ function TruckTabs({ truck }: { truck: Truck }) {
         <AppTabsTrigger value="carnet">Carnet de bord</AppTabsTrigger>
         <AppTabsTrigger value="entretien">Entretien</AppTabsTrigger>
         <AppTabsTrigger value="problemes">
-          Problèmes{openIssues > 0 && ` (${openIssues})`}
+          Problèmes techniques{openIssues > 0 && ` (${openIssues})`}
         </AppTabsTrigger>
         <AppTabsTrigger value="documents">Documents</AppTabsTrigger>
       </AppTabsList>

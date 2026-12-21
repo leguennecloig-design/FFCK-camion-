@@ -7,10 +7,11 @@ import type { Reservation } from "@/lib/reservations"
 
 type ReservationsContextValue = {
   reservations: Reservation[]
-  accept: (id: string, truckId: string, trailerId: string | null) => void
+  accept: (id: string, truckIds: string[], trailerIds: string[]) => void
   refuse: (id: string, reason: string) => void
   reopen: (id: string) => void
-  add: (reservation: Omit<Reservation, "id">) => void
+  /** Renvoie l'identifiant de la nouvelle réservation. */
+  add: (reservation: Omit<Reservation, "id">) => string
 }
 
 const ReservationsContext =
@@ -34,22 +35,22 @@ export function ReservationsProvider({
 
     return {
       reservations,
-      accept: (id: string, truckId: string, trailerId: string | null) =>
+      accept: (id: string, truckIds: string[], trailerIds: string[]) =>
         change(id, {
           status: "acceptée",
-          truckId,
-          trailerId,
+          truckIds,
+          trailerIds,
           refusalReason: null,
         }),
       refuse: (id: string, refusalReason: string) =>
         change(id, { status: "refusée", refusalReason }),
       reopen: (id: string) =>
         change(id, { status: "en attente", refusalReason: null }),
-      add: (reservation: Omit<Reservation, "id">) =>
-        setReservations((current) => [
-          ...current,
-          { ...reservation, id: `m${Date.now()}` },
-        ]),
+      add: (reservation: Omit<Reservation, "id">) => {
+        const id = `m${Date.now()}`
+        setReservations((current) => [...current, { ...reservation, id }])
+        return id
+      },
     }
   }, [reservations])
 

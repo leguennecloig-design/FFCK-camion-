@@ -1,28 +1,29 @@
 /** Une discipline (ou équipe) et sa couleur dans le planning. */
-export type TeamInfo = { label: string; color: string; ink: string }
+export type TeamInfo = { label: string; color: string }
 
 /** Code court de la discipline, tel qu'il apparaît dans le planning Excel. */
 export type Team = string
 
-/** Équipes et couleurs du planning Excel de la fédération. L'admin peut en ajouter. */
+/**
+ * Équipes du planning Excel. Les couleurs sont choisies pour rester distinctes entre elles,
+ * y compris pour un daltonien ; le rouge est réservé au manque de camions.
+ */
 export const defaultTeams: Record<Team, TeamInfo> = {
   "CEL & PARA": {
     label: "Course en ligne et para",
-    color: "#5b9bd5",
-    ink: "#111",
+    color: "#114db7",
   },
   "CEL U23/U18": {
     label: "Course en ligne U23/U18",
-    color: "#bdd7ee",
-    ink: "#111",
+    color: "#52bfde",
   },
-  HOPES: { label: "Hopes", color: "#ddebf7", ink: "#111" },
-  SLALOM: { label: "Slalom", color: "#ffff00", ink: "#111" },
-  "SLALOM U23/U18": { label: "Slalom U23/U18", color: "#ffc000", ink: "#111" },
-  KAP: { label: "Kayak-polo", color: "#c65911", ink: "#fff" },
-  DES: { label: "Descente", color: "#70ad47", ink: "#111" },
-  MAR: { label: "Marathon", color: "#000000", ink: "#fff" },
-  AUTRES: { label: "Autres", color: "#7030a0", ink: "#fff" },
+  HOPES: { label: "Hopes", color: "#8c67e6" },
+  SLALOM: { label: "Slalom", color: "#eecf28" },
+  "SLALOM U23/U18": { label: "Slalom U23/U18", color: "#ee8625" },
+  KAP: { label: "Kayak-polo", color: "#e25398" },
+  DES: { label: "Descente", color: "#367f35" },
+  MAR: { label: "Marathon", color: "#1f2734" },
+  AUTRES: { label: "Autres", color: "#6a4320" },
 }
 
 export const defaultActions = [
@@ -33,16 +34,7 @@ export const defaultActions = [
   "Autre",
 ]
 
-/** Texte noir ou blanc selon la clarté de la couleur de fond. */
-export function inkFor(color: string) {
-  const [r, g, b] = [1, 3, 5].map(
-    (start) => parseInt(color.slice(start, start + 2), 16) / 255
-  ) as [number, number, number]
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#111" : "#fff"
-}
-
 export const unknownTeam: TeamInfo = {
   label: "Discipline supprimée",
   color: "#c4c8cf",
-  ink: "#111",
 }

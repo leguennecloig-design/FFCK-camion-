@@ -44,6 +44,7 @@ export function FormDialog({
   fields,
   validate,
   onSubmit,
+  children,
 }: {
   trigger: React.ReactElement
   title: string
@@ -52,6 +53,8 @@ export function FormDialog({
   fields: FormDialogField[]
   validate?: (values: FormDialogValues) => Record<string, string>
   onSubmit: (values: FormDialogValues) => void
+  /** Champ sur mesure placé en premier ; ses erreurs viennent de validate. */
+  children?: false | ((errors: Record<string, string>) => React.ReactNode)
 }) {
   const [open, setOpen] = React.useState(false)
   const [errors, setErrors] = React.useState<Record<string, string>>({})
@@ -83,9 +86,12 @@ export function FormDialog({
     const result = { ...validate?.(values), ...next }
     setErrors(result)
 
-    const invalid = fields.find(({ name }) => result[name])
+    const names = fields.map(({ name }) => name)
+    const invalid =
+      Object.keys(result).find((name) => !names.includes(name)) ??
+      names.find((name) => result[name])
     if (invalid) {
-      form.querySelector<HTMLElement>(`[name="${invalid.name}"]`)?.focus()
+      form.querySelector<HTMLElement>(`[name="${invalid}"]`)?.focus()
       return
     }
     onSubmit(values)
@@ -113,6 +119,7 @@ export function FormDialog({
           onSubmit={handleSubmit}
           className="grid gap-5 sm:grid-cols-2"
         >
+          {children && children(errors)}
           {fields.map(
             ({ name, label, type = "text", options, accept, ...field }) => (
               <FormField

@@ -15,20 +15,20 @@ import { useReservations } from "@/components/reservations-provider"
 import { useSettings } from "@/components/settings-provider"
 import { useTrucks } from "@/components/trucks-provider"
 
-/** Couleurs proposées pour une nouvelle discipline, dans l'esprit du planning Excel. */
+/** Couleurs proposées : celles du calendrier, puis quelques autres. Pas de rouge, réservé aux alertes. */
 const palette = [
-  "#5b9bd5",
-  "#2f5597",
-  "#00b0f0",
-  "#70ad47",
-  "#00b050",
-  "#ffc000",
-  "#ed7d31",
-  "#c00000",
-  "#ff66cc",
-  "#7030a0",
-  "#7f7f7f",
-  "#000000",
+  "#114db7",
+  "#52bfde",
+  "#8c67e6",
+  "#eecf28",
+  "#ee8625",
+  "#e25398",
+  "#367f35",
+  "#1f2734",
+  "#6a4320",
+  "#0f8a80",
+  "#9bbf3b",
+  "#8a93a3",
 ]
 
 function Panel({
