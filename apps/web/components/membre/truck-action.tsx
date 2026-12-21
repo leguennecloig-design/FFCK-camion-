@@ -19,12 +19,13 @@ import { FormField, Textarea } from "@/components/form-fields"
 import { LicensePlate } from "@/components/license-plate"
 import { ChoiceChips, Step } from "@/components/membre/request-form"
 import { useReservations } from "@/components/reservations-provider"
+import { useSettings } from "@/components/settings-provider"
 import { TruckStatusBadge } from "@/components/status-badge"
 import { TruckStage } from "@/components/truck-stage"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
 import { addDays, formatDate, formatKm, formatPeriod } from "@/lib/format"
-import { currentMember, memberActions, nowTime } from "@/lib/member"
+import { currentMember, nowTime } from "@/lib/member"
 import type { Coordinates } from "@/lib/places"
 import type { Reservation } from "@/lib/reservations"
 import { truckModels, type Issue, type Truck } from "@/lib/trucks"
@@ -205,8 +206,9 @@ function TakeForm({
 }) {
   const today = useToday()!
   const { updateTruck } = useTrucks()
+  const { actions } = useSettings()
   const [action, setAction] = React.useState(
-    booking?.action ?? memberActions[0]
+    booking?.action ?? actions[0] ?? ""
   )
   const [errors, setErrors] = React.useState<{ km?: string; place?: string }>(
     {}
@@ -281,7 +283,7 @@ function TakeForm({
       <Step number={1} title="Pour quoi ?">
         <ChoiceChips
           label="Action"
-          options={memberActions}
+          options={actions}
           value={action}
           onChange={setAction}
         />

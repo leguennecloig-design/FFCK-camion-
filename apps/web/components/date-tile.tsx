@@ -1,6 +1,9 @@
+"use client"
+
 import { cn } from "@workspace/ui/lib/utils"
 
-import { teams, type Team } from "@/lib/teams"
+import { useSettings } from "@/components/settings-provider"
+import type { Team } from "@/lib/teams"
 
 const shortMonth = new Intl.DateTimeFormat("fr-FR", {
   month: "short",
@@ -17,6 +20,7 @@ export function DateTile({
   team: Team
   muted?: boolean
 }) {
+  const { teamInfo } = useSettings()
   return (
     <span
       className={cn(
@@ -27,7 +31,7 @@ export function DateTile({
       <span
         aria-hidden
         className="block h-2"
-        style={{ backgroundColor: teams[team].color }}
+        style={{ backgroundColor: teamInfo(team).color }}
       />
       <span className="block pt-1 text-xl leading-tight font-bold tabular-nums">
         {Number(date.slice(8))}

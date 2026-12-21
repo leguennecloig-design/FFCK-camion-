@@ -6,6 +6,7 @@ import {
   ClipboardList,
   House,
   Map,
+  Settings,
   Smartphone,
   Truck,
   type LucideIcon,
@@ -38,6 +39,10 @@ const planning: NavItem[] = [
   { href: "/reservations", label: "Réservations", icon: ClipboardList },
   { href: "/calendrier", label: "Calendrier", icon: CalendarDays },
   { href: "/carte", label: "Carte", icon: Map },
+]
+
+const admin: NavItem[] = [
+  { href: "/administration", label: "Administration", icon: Settings },
 ]
 
 const fleet: NavItem[] = [
@@ -130,10 +135,11 @@ export function AdminSidebar() {
         </SidebarGroup>
       </SidebarContent>
       {/* Maquette : en attendant les comptes, accès direct à l'écran des membres. */}
-      <SidebarFooter className="px-4 pb-5">
+      <SidebarFooter className="gap-3 px-3 pb-5">
+        <NavList items={admin} />
         <Link
           href="/membre"
-          className="flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2.5 text-sm font-medium transition-colors outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+          className="mx-1 flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2.5 text-sm font-medium transition-colors outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
           <Smartphone aria-hidden className="size-4" strokeWidth={1.75} />
           Voir l’app des membres

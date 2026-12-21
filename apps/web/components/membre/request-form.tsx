@@ -1,6 +1,6 @@
 "use client"
 
-import { Check, Shuffle } from "lucide-react"
+import { CalendarOff, Check, Shuffle } from "lucide-react"
 import Link from "next/link"
 import * as React from "react"
 
@@ -10,6 +10,7 @@ import { cn } from "@workspace/ui/lib/utils"
 
 import { FormField, Select } from "@/components/form-fields"
 import { useReservations } from "@/components/reservations-provider"
+import { useSettings } from "@/components/settings-provider"
 import { TeamSwatch } from "@/components/team-swatch"
 import { useTrucks } from "@/components/trucks-provider"
 import {
@@ -19,9 +20,9 @@ import {
 } from "@/components/vehicle-picker"
 import { useToday } from "@/hooks/use-today"
 import { addDays, formatPeriod } from "@/lib/format"
-import { currentMember, memberActions } from "@/lib/member"
+import { currentMember } from "@/lib/member"
 import { findConflict, getBookings } from "@/lib/reservations"
-import { teamNames, teams, type Team } from "@/lib/teams"
+import type { Team } from "@/lib/teams"
 
 type Field = "dates" | "place"
 
@@ -100,9 +101,10 @@ export function RequestForm() {
   const today = useToday()
   const { trucks, trailers } = useTrucks()
   const { reservations, add } = useReservations()
+  const { teamNames, teamInfo, actions, requestsOpen } = useSettings()
   const [from, setFrom] = React.useState("")
   const [to, setTo] = React.useState("")
-  const [action, setAction] = React.useState<string>(memberActions[0])
+  const [action, setAction] = React.useState<string>(actions[0] ?? "")
   const [team, setTeam] = React.useState<Team>(currentMember.team)
   const [truckId, setTruckId] = React.useState("")
   const [trailerId, setTrailerId] = React.useState("")
@@ -185,6 +187,20 @@ export function RequestForm() {
     )
   }
 
+  if (!requestsOpen) {
+    return (
+      <div className="grid justify-items-center gap-3 pt-12 text-center">
+        <span className="flex size-16 items-center justify-center rounded-full bg-muted text-muted-foreground">
+          <CalendarOff aria-hidden className="size-8" strokeWidth={1.75} />
+        </span>
+        <h1 className="text-2xl font-bold tracking-tight">Demandes fermées</h1>
+        <p className="text-[0.9375rem] text-muted-foreground">
+          Contacte le chef des camions.
+        </p>
+      </div>
+    )
+  }
+
   return (
     <>
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
@@ -239,7 +255,7 @@ export function RequestForm() {
         <Step number={2} title="Pour quoi ?">
           <ChoiceChips
             label="Action"
-            options={memberActions}
+            options={actions}
             value={action}
             onChange={setAction}
           />
@@ -269,7 +285,7 @@ export function RequestForm() {
                 >
                   {teamNames.map((name) => (
                     <option key={name} value={name}>
-                      {teams[name].label}
+                      {teamInfo(name).label}
                     </option>
                   ))}
                 </Select>

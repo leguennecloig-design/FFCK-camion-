@@ -7,14 +7,6 @@ export const currentMember = {
   team: "DES" as Team,
 }
 
-export const memberActions = [
-  "Stage",
-  "Compétition",
-  "Entraînement",
-  "Transport de matériel",
-  "Autre",
-] as const
-
 /** Heure actuelle au format HH:MM. */
 export function nowTime() {
   const now = new Date()

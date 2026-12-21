@@ -9,10 +9,10 @@ import { Button } from "@workspace/ui/components/button"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { useReservations } from "@/components/reservations-provider"
+import { useSettings } from "@/components/settings-provider"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
 import { addDays, formatPeriod } from "@/lib/format"
-import { teams } from "@/lib/teams"
 import { truckModels } from "@/lib/trucks"
 
 const STORAGE_KEY = "ffck-camions-deja-vu"
@@ -40,6 +40,7 @@ export function WhatsNew() {
   const today = useToday()
   const { trucks } = useTrucks()
   const { reservations } = useReservations()
+  const { teamInfo } = useSettings()
   const [seen, setSeen] = React.useState<Set<string> | null>(null)
   const [visible, setVisible] = React.useState(false)
   const [leaving, setLeaving] = React.useState(false)
@@ -155,7 +156,7 @@ export function WhatsNew() {
             <span
               aria-hidden
               className="h-9 w-1.5 shrink-0 rounded-full"
-              style={{ backgroundColor: teams[item.team].color }}
+              style={{ backgroundColor: teamInfo(item.team).color }}
             />
             <span className="min-w-0">
               <span className="block truncate text-[0.9375rem] font-semibold">

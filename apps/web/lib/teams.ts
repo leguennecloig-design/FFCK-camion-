@@ -1,5 +1,11 @@
-/** Équipes et couleurs du planning Excel de la fédération. */
-export const teams = {
+/** Une discipline (ou équipe) et sa couleur dans le planning. */
+export type TeamInfo = { label: string; color: string; ink: string }
+
+/** Code court de la discipline, tel qu'il apparaît dans le planning Excel. */
+export type Team = string
+
+/** Équipes et couleurs du planning Excel de la fédération. L'admin peut en ajouter. */
+export const defaultTeams: Record<Team, TeamInfo> = {
   "CEL & PARA": {
     label: "Course en ligne et para",
     color: "#5b9bd5",
@@ -17,8 +23,26 @@ export const teams = {
   DES: { label: "Descente", color: "#70ad47", ink: "#111" },
   MAR: { label: "Marathon", color: "#000000", ink: "#fff" },
   AUTRES: { label: "Autres", color: "#7030a0", ink: "#fff" },
-} as const
+}
 
-export type Team = keyof typeof teams
+export const defaultActions = [
+  "Stage",
+  "Compétition",
+  "Entraînement",
+  "Transport de matériel",
+  "Autre",
+]
 
-export const teamNames = Object.keys(teams) as Team[]
+/** Texte noir ou blanc selon la clarté de la couleur de fond. */
+export function inkFor(color: string) {
+  const [r, g, b] = [1, 3, 5].map(
+    (start) => parseInt(color.slice(start, start + 2), 16) / 255
+  ) as [number, number, number]
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.45 ? "#111" : "#fff"
+}
+
+export const unknownTeam: TeamInfo = {
+  label: "Discipline supprimée",
+  color: "#c4c8cf",
+  ink: "#111",
+}

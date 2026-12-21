@@ -10,6 +10,7 @@ import { cn } from "@workspace/ui/lib/utils"
 import { Disclosure } from "@/components/disclosure"
 import { Select, SiteFilter } from "@/components/form-fields"
 import { useReservations } from "@/components/reservations-provider"
+import { useSettings } from "@/components/settings-provider"
 import { TeamLabel } from "@/components/team-swatch"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
@@ -28,14 +29,17 @@ import {
   type BookingKind,
   type DayLoad,
 } from "@/lib/reservations"
-import { teamNames, teams } from "@/lib/teams"
+import type { Team, TeamInfo } from "@/lib/teams"
 import type { Site } from "@/lib/trucks"
 
 const stripes =
   "repeating-linear-gradient(135deg, #f4b8b2 0 4px, #fde8e6 4px 9px)"
 
 /** La couleur dit l'équipe ; le rouge est réservé à ce qui bloque ou attend. */
-function bookingStyle({ kind, team }: Pick<Booking, "kind" | "team">): {
+function bookingStyle(
+  { kind, team }: Pick<Booking, "kind" | "team">,
+  teamInfo: (team: Team) => TeamInfo
+): {
   className: string
   style?: React.CSSProperties
 } {
@@ -49,7 +53,7 @@ function bookingStyle({ kind, team }: Pick<Booking, "kind" | "team">): {
       className: "border-status-alert/50 text-status-alert",
       style: { background: stripes },
     }
-  const { color, ink } = teams[team]
+  const { color, ink } = teamInfo(team)
   return kind === "terminé"
     ? {
         className: "border-foreground/10 text-foreground",
@@ -230,6 +234,7 @@ function CalendarRow({
   selectedId: string | null
   onSelect: (id: string) => void
 }) {
+  const { teamInfo } = useSettings()
   return (
     <div className="flex border-t">
       <div
@@ -267,7 +272,7 @@ function CalendarRow({
           const start = booking.from < period.from ? period.from : booking.from
           const end = booking.to > period.to ? period.to : booking.to
           const length = daysBetween(start, end) + 1
-          const look = bookingStyle(booking)
+          const look = bookingStyle(booking, teamInfo)
           const labelled = length >= calendarViews[view].labelFrom
 
           return (
@@ -363,6 +368,7 @@ function DayLoadRow({
 }
 
 function Legend() {
+  const { teamNames, teamInfo } = useSettings()
   const states = [
     { label: "Demande en attente", kind: "en attente", team: null },
     {
@@ -382,7 +388,7 @@ function Legend() {
           </li>
         ))}
         {states.map(({ label, ...state }) => {
-          const look = bookingStyle(state)
+          const look = bookingStyle(state, teamInfo)
           return (
             <li key={label} className="flex items-center gap-2">
               <span

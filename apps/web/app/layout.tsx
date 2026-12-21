@@ -6,6 +6,7 @@ import { TooltipProvider } from "@workspace/ui/components/tooltip"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { ReservationsProvider } from "@/components/reservations-provider"
+import { SettingsProvider } from "@/components/settings-provider"
 import { ThemeProvider } from "@/components/theme-provider"
 import { TrucksProvider } from "@/components/trucks-provider"
 
@@ -37,7 +38,9 @@ export default function RootLayout({
           <TooltipProvider>
             {/* Données partagées par l'espace admin et l'espace membre. */}
             <TrucksProvider>
-              <ReservationsProvider>{children}</ReservationsProvider>
+              <ReservationsProvider>
+                <SettingsProvider>{children}</SettingsProvider>
+              </ReservationsProvider>
             </TrucksProvider>
           </TooltipProvider>
         </ThemeProvider>

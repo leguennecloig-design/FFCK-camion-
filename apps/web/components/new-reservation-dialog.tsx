@@ -20,6 +20,7 @@ import { cn } from "@workspace/ui/lib/utils"
 
 import { FormField, Select } from "@/components/form-fields"
 import { useReservations } from "@/components/reservations-provider"
+import { useSettings } from "@/components/settings-provider"
 import { TeamSwatch } from "@/components/team-swatch"
 import { useTrucks } from "@/components/trucks-provider"
 import {
@@ -30,15 +31,7 @@ import {
 import { useToday } from "@/hooks/use-today"
 import { formatPeriod } from "@/lib/format"
 import { findConflict, getBookings } from "@/lib/reservations"
-import { teamNames, teams, type Team } from "@/lib/teams"
-
-const actions = [
-  "Stage",
-  "Compétition",
-  "Entraînement",
-  "Transport de matériel",
-  "Autre",
-]
+import type { Team } from "@/lib/teams"
 
 type Field = "dates" | "truck" | "place" | "requester"
 
@@ -80,6 +73,7 @@ export function NewReservationDialog({
   const today = useToday()
   const { trucks, trailers } = useTrucks()
   const { reservations, add } = useReservations()
+  const { teamNames, teamInfo, actions } = useSettings()
   const [open, setOpen] = React.useState(false)
   const [done, setDone] = React.useState<string | null>(null)
   const [errors, setErrors] = React.useState<Partial<Record<Field, string>>>({})
@@ -314,7 +308,7 @@ export function NewReservationDialog({
                         >
                           {teamNames.map((name) => (
                             <option key={name} value={name}>
-                              {teams[name].label}
+                              {teamInfo(name).label}
                             </option>
                           ))}
                         </Select>

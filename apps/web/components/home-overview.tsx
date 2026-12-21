@@ -9,12 +9,12 @@ import { cn } from "@workspace/ui/lib/utils"
 import { DateTile } from "@/components/date-tile"
 import { ShortList } from "@/components/disclosure"
 import { useReservations } from "@/components/reservations-provider"
+import { useSettings } from "@/components/settings-provider"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
 import { getAlerts, type Alert } from "@/lib/alerts"
 import { addDays, daysBetween, formatDate } from "@/lib/format"
 import { getBookings, getDayLoad, type Booking } from "@/lib/reservations"
-import { teams } from "@/lib/teams"
 import {
   truckModels,
   type Trip,
@@ -373,6 +373,7 @@ function AlertItem({ alert }: { alert: Alert }) {
 export function HomeOverview() {
   const { trucks } = useTrucks()
   const { reservations } = useReservations()
+  const { teamInfo } = useSettings()
   const today = useToday()
   if (!today) return null
 
@@ -405,7 +406,7 @@ export function HomeOverview() {
                   {item.action} à {item.place}
                 </span>
                 <span className="block text-sm text-muted-foreground">
-                  {teams[item.team].label}, {item.requester}
+                  {teamInfo(item.team).label}, {item.requester}
                 </span>
               </span>
             </Item>

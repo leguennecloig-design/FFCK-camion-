@@ -7,10 +7,11 @@ import { cn } from "@workspace/ui/lib/utils"
 
 import { Select } from "@/components/form-fields"
 import { TeamSwatch } from "@/components/team-swatch"
+import { useSettings } from "@/components/settings-provider"
 import { useTrucks } from "@/components/trucks-provider"
 import { useToday } from "@/hooks/use-today"
 import { formatKm } from "@/lib/format"
-import { teams, type Team } from "@/lib/teams"
+import type { Team } from "@/lib/teams"
 import { truckModels } from "@/lib/trucks"
 
 const shortMonth = new Intl.DateTimeFormat("fr-FR", {
@@ -202,6 +203,7 @@ function Ranking({ items }: { items: Ranked[] }) {
 
 export function FleetStatistics() {
   const { trucks } = useTrucks()
+  const { teamInfo } = useSettings()
   const today = useToday()
   const [ranking, setRanking] = React.useState("camion")
   if (!today) return null
@@ -243,7 +245,7 @@ export function FleetStatistics() {
   const teamRanking = [...new Set(done.map((trip) => trip.team))]
     .map((team) => ({
       key: team,
-      label: teams[team].label,
+      label: teamInfo(team).label,
       team,
       ...total(done.filter((trip) => trip.team === team)),
     }))
