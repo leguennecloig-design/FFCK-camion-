@@ -509,7 +509,7 @@ function TakeForm({
         </Step>
       )}
 
-      <Step number={reservation ? 2 : 3} title="Vérifie le compteur">
+      <Step number={reservation ? 2 : 3} title="Compteur de départ">
         {reading === "corrigé" ? (
           <>
             <KmField
@@ -689,14 +689,22 @@ function ReturnForm({
         </p>
         <p className="font-semibold">{tripTitle(trip)}</p>
         <p>
-          Parti le {formatDate(trip.from)} à {trip.startTime},{" "}
-          {formatKm(trip.startKm)} km au compteur
+          Parti le {formatDate(trip.from)} à {trip.startTime}
         </p>
       </div>
 
-      <Step number={1} title="Compteur au retour">
+      <Step number={1} title="Compteur">
+        <dl className="flex items-baseline justify-between gap-3 rounded-xl border px-4 py-3">
+          <dt className="text-[0.9375rem]">Compteur de départ</dt>
+          <dd className="text-xl font-bold tracking-tight tabular-nums">
+            {formatKm(trip.startKm)}
+            <span className="ml-1 text-sm font-medium text-muted-foreground">
+              km
+            </span>
+          </dd>
+        </dl>
         <KmField
-          label="Kilométrage affiché"
+          label="Compteur d’arrivée"
           value={km}
           error={error}
           onChange={(value) => {
