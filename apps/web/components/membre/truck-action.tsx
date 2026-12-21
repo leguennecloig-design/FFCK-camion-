@@ -25,7 +25,6 @@ import { DriverNameField } from "@/components/membre/driver-name-field"
 import { ReportProblem } from "@/components/membre/report-problem"
 import { ChoiceChips, Step } from "@/components/membre/request-form"
 import { useReservations } from "@/components/reservations-provider"
-import { useSettings } from "@/components/settings-provider"
 import { TruckStatusBadge } from "@/components/status-badge"
 import { TeamLabel } from "@/components/team-swatch"
 import { TruckStage } from "@/components/truck-stage"
@@ -49,9 +48,6 @@ import {
   type Trip,
   type Truck,
 } from "@/lib/trucks"
-
-const ERRAND = "Petite course"
-const OTHER = "Autre"
 
 function parseKm(value: string) {
   const digits = value.replace(/\s/g, "")
@@ -323,14 +319,7 @@ function TakeForm({
   const today = useToday()!
   const member = useStoredMember()
   const { updateTruck } = useTrucks()
-  const { actions } = useSettings()
-  const reasons = [
-    ERRAND,
-    ...actions.filter((action) => action !== ERRAND && action !== OTHER),
-    OTHER,
-  ]
-  const [reason, setReason] = React.useState(ERRAND)
-  const [custom, setCustom] = React.useState("")
+  const [reason, setReason] = React.useState("")
   const [place, setPlace] = React.useState("")
   const [back, setBack] = React.useState(today)
   /** Le lieu et le retour ne s'affichent que si on veut les changer. */
@@ -361,9 +350,10 @@ function TakeForm({
 
   function leave(lowerConfirmed: boolean) {
     const startKm = reading === "bon" ? truck.mileage : typed
-    const action = reason === OTHER ? custom.trim() : reason
+    const action = reason.trim()
     const next: typeof errors = {}
-    if (!reservation && !action) next.reason = "Indique le motif."
+    if (!reservation && !action)
+      next.reason = "Indique pourquoi tu prends le camion."
     if (!name.trim()) next.name = "Indique ton nom."
     if (reading === "à vérifier") next.km = "Regarde le compteur et réponds."
     else if (startKm === null) next.km = "Recopie le compteur, en chiffres."
@@ -476,32 +466,21 @@ function TakeForm({
 
       {!reservation && (
         <Step number={2} title="Pour quoi ?">
-          <ChoiceChips
-            label="Motif"
-            options={reasons}
-            value={reason}
-            onChange={(value) => {
-              setReason(value)
-              clear("reason")
-            }}
-          />
-          {reason === OTHER && (
-            <FormField name="reason" label="Précise" error={errors.reason}>
-              {(control) => (
-                <Input
-                  {...control}
-                  data-field="reason"
-                  autoComplete="off"
-                  className="h-12 text-base"
-                  value={custom}
-                  onChange={(event) => {
-                    setCustom(event.target.value)
-                    clear("reason")
-                  }}
-                />
-              )}
-            </FormField>
-          )}
+          <FormField name="reason" label="Motif" error={errors.reason}>
+            {(control) => (
+              <Input
+                {...control}
+                data-field="reason"
+                autoComplete="off"
+                className="h-12 text-base"
+                value={reason}
+                onChange={(event) => {
+                  setReason(event.target.value)
+                  clear("reason")
+                }}
+              />
+            )}
+          </FormField>
           {details ? (
             <>
               <FormField name="place" label="Lieu (facultatif)">
