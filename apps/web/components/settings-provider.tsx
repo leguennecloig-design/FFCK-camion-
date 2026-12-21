@@ -2,6 +2,7 @@
 
 import * as React from "react"
 
+import { logHistory } from "@/hooks/use-access"
 import {
   defaultActions,
   defaultTeams,
@@ -28,6 +29,10 @@ type SettingsContextValue = {
 
 const SettingsContext = React.createContext<SettingsContextValue | null>(null)
 
+function logSetting(title: string, detail: string) {
+  logHistory({ kind: "administration", title, detail })
+}
+
 // Maquette : les réglages vivent en mémoire jusqu'au branchement de la base de données.
 export function SettingsProvider({ children }: { children: React.ReactNode }) {
   const [teams, setTeams] = React.useState(defaultTeams)
@@ -39,31 +44,45 @@ export function SettingsProvider({ children }: { children: React.ReactNode }) {
       teams,
       teamNames: Object.keys(teams),
       teamInfo: (team) => teams[team] ?? unknownTeam,
-      addTeam: (code, label, color) =>
+      addTeam: (code, label, color) => {
         setTeams((current) => ({
           ...current,
           [code]: { label, color },
-        })),
+        }))
+        logSetting("Discipline ajoutée", label)
+      },
       updateTeam: (code, values) =>
         setTeams((current) => ({
           ...current,
           [code]: { ...current[code]!, ...values },
         })),
-      removeTeam: (code) =>
+      removeTeam: (code) => {
         setTeams((current) =>
           Object.fromEntries(
             Object.entries(current).filter(([key]) => key !== code)
           )
-        ),
+        )
+        logSetting("Discipline supprimée", teams[code]?.label ?? code)
+      },
       actions,
-      addAction: (action) =>
+      addAction: (action) => {
         setActions((current) =>
           current.includes(action) ? current : [...current, action]
-        ),
-      removeAction: (action) =>
-        setActions((current) => current.filter((item) => item !== action)),
+        )
+        logSetting("Motif ajouté", action)
+      },
+      removeAction: (action) => {
+        setActions((current) => current.filter((item) => item !== action))
+        logSetting("Motif retiré", action)
+      },
       requestsOpen,
-      setRequestsOpen,
+      setRequestsOpen: (open) => {
+        setRequestsOpen(open)
+        logSetting(
+          open ? "Demandes ouvertes" : "Demandes fermées",
+          "Lien de réservation"
+        )
+      },
     }),
     [teams, actions, requestsOpen]
   )

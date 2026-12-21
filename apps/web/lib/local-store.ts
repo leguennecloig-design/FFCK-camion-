@@ -21,6 +21,15 @@ export function createStore(key: string) {
       }
       listeners.forEach((listener) => listener())
     },
+    clear() {
+      memory = null
+      try {
+        localStorage.removeItem(key)
+      } catch {
+        // Rien n'était enregistré.
+      }
+      listeners.forEach((listener) => listener())
+    },
     subscribe(listener: () => void) {
       listeners.add(listener)
       window.addEventListener("storage", listener)

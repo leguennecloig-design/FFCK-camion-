@@ -1,23 +1,26 @@
 "use client"
 
+import { LogOut } from "lucide-react"
 import * as React from "react"
 
 import { Button } from "@workspace/ui/components/button"
 
 import { InputField } from "@/components/form-fields"
-import { saveMember } from "@/hooks/use-member"
-import { normalizeEmail, type Member } from "@/lib/member"
+import type { Person } from "@/hooks/use-access"
+import { forgetMember, saveMember } from "@/hooks/use-member"
+import { profiles } from "@/lib/access"
+import { isEmail, normalizeEmail } from "@/lib/member"
 
 type Field = "name" | "email"
 
-/** Demandé une seule fois par téléphone : pas de compte, pas de mot de passe. */
+/** Demandé une seule fois par appareil : pas de compte, pas de mot de passe. */
 export function MemberForm({
   member,
   onDone,
 }: {
   /** La personne déjà enregistrée, quand on vient corriger ou changer. */
-  member: Member | null
-  onDone: () => void
+  member: Person | null
+  onDone?: () => void
 }) {
   const [errors, setErrors] = React.useState<Partial<Record<Field, string>>>({})
   const clear = (field: Field) =>
@@ -26,12 +29,12 @@ export function MemberForm({
   return (
     <>
       <h1 className="text-[1.75rem] leading-tight font-bold tracking-tight">
-        Qui es-tu ?
+        {member ? "Mon compte" : "Qui es-tu ?"}
       </h1>
       <p className="mt-1 text-[0.9375rem] text-muted-foreground">
         {member
-          ? "L’e-mail sert à retrouver tes demandes."
-          : "À remplir une seule fois sur ce téléphone."}
+          ? profiles[member.profile].label
+          : "À remplir une seule fois sur cet appareil."}
       </p>
       <form
         noValidate
@@ -44,8 +47,7 @@ export function MemberForm({
           const email = normalizeEmail(String(data.get("email") ?? ""))
           const next: typeof errors = {}
           if (!name) next.name = "Indique ton nom."
-          if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))
-            next.email = "Vérifie ton adresse e-mail."
+          if (!isEmail(email)) next.email = "Vérifie ton adresse e-mail."
           setErrors(next)
           const first = (["name", "email"] as const).find((f) => next[f])
           if (first) {
@@ -57,7 +59,7 @@ export function MemberForm({
             email,
             team: member?.email === email ? member.team : undefined,
           })
-          onDone()
+          onDone?.()
         }}
       >
         <InputField
@@ -87,14 +89,28 @@ export function MemberForm({
           {member ? "Enregistrer" : "Continuer"}
         </Button>
         {member && (
-          <Button
-            type="button"
-            variant="ghost"
-            className="h-11"
-            onClick={onDone}
-          >
-            Annuler
-          </Button>
+          <div className="grid gap-2">
+            <Button
+              type="button"
+              variant="ghost"
+              className="h-11"
+              onClick={onDone}
+            >
+              Annuler
+            </Button>
+            <Button
+              type="button"
+              variant="outline"
+              className="h-12 rounded-xl text-[0.9375rem]"
+              onClick={() => {
+                forgetMember()
+                onDone?.()
+              }}
+            >
+              <LogOut aria-hidden />
+              Se déconnecter
+            </Button>
+          </div>
         )}
       </form>
     </>

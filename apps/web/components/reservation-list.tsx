@@ -30,7 +30,9 @@ import {
   truckOptions,
   VehiclePicker,
 } from "@/components/vehicle-picker"
+import { usePerson } from "@/hooks/use-access"
 import { useToday } from "@/hooks/use-today"
+import { canManage } from "@/lib/access"
 import { daysBetween, formatDate, formatList, formatPeriod } from "@/lib/format"
 import {
   findConflict,
@@ -131,8 +133,10 @@ function ReservationRow({
   muted?: boolean
   trucks: Truck[]
   trailers: Trailer[]
-  children: React.ReactNode
+  children?: React.ReactNode
 }) {
+  const person = usePerson()
+  const { author } = reservation
   return (
     <DisclosureRow
       group="reservations"
@@ -166,8 +170,10 @@ function ReservationRow({
         <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-sm">
           <TeamLabel team={reservation.team} />
           <span className="text-muted-foreground">
-            {reservation.manual ? "Ajoutée par toi" : "Demandé"} le{" "}
-            {formatDate(reservation.requestedOn)}
+            {author
+              ? `Ajoutée par ${author.email === person?.email ? "toi" : author.name}`
+              : "Demandé"}{" "}
+            le {formatDate(reservation.requestedOn)}
           </span>
           {reservation.email && (
             <a
@@ -385,6 +391,7 @@ function PendingReservation({
   )
 }
 
+/** Réservation sans rien à décider : déjà traitée, ou consultée sans être admin. */
 function HandledReservation({
   reservation,
   onDone,
@@ -394,6 +401,7 @@ function HandledReservation({
 }) {
   const { trucks, trailers } = useTrucks()
   const { reopen } = useReservations()
+  const person = usePerson()
   return (
     <ReservationRow
       reservation={reservation}
@@ -403,16 +411,18 @@ function HandledReservation({
         reservation.trailerIds.includes(id)
       )}
     >
-      <Button
-        variant="outline"
-        className="h-10 w-fit px-4"
-        onClick={() => {
-          reopen(reservation.id)
-          onDone("Demande remise en attente.")
-        }}
-      >
-        Remettre en attente
-      </Button>
+      {person && canManage(person.profile) && (
+        <Button
+          variant="outline"
+          className="h-10 w-fit px-4"
+          onClick={() => {
+            reopen(reservation.id)
+            onDone("Demande remise en attente.")
+          }}
+        >
+          Remettre en attente
+        </Button>
+      )}
     </ReservationRow>
   )
 }
@@ -433,11 +443,13 @@ const sections = [
 
 export function ReservationList() {
   const { reservations } = useReservations()
+  const person = usePerson()
+  const manager = Boolean(person && canManage(person.profile))
   const [message, setMessage] = React.useState("")
 
   return (
     <Tabs
-      defaultValue="en attente"
+      defaultValue={manager ? "en attente" : "acceptée"}
       className="mt-6 gap-4"
       onValueChange={() => setMessage("")}
     >
@@ -462,11 +474,13 @@ export function ReservationList() {
           .filter((item) => item.status === status)
           .sort((a, b) => a.from.localeCompare(b.from))
         const Item =
-          status === "en attente" ? PendingReservation : HandledReservation
+          manager && status === "en attente"
+            ? PendingReservation
+            : HandledReservation
 
         return (
           <TabsContent key={status} value={status}>
-            {status === "en attente" && <OverloadNotice />}
+            {manager && status === "en attente" && <OverloadNotice />}
             {items.length === 0 ? (
               <div className="flex flex-col items-center gap-3 py-14 text-center text-muted-foreground">
                 <span className="flex size-12 items-center justify-center rounded-full bg-stage">

@@ -4,16 +4,17 @@ import {
   CalendarDays,
   ChartColumn,
   ClipboardList,
+  History,
   House,
+  LogOut,
   Map,
   Settings,
-  Smartphone,
   TriangleAlert,
   Truck,
   type LucideIcon,
 } from "lucide-react"
 import Link from "next/link"
-import { usePathname } from "next/navigation"
+import { usePathname, useRouter } from "next/navigation"
 
 import {
   Sidebar,
@@ -33,6 +34,10 @@ import {
 import { AppLogo } from "@/components/app-logo"
 import { useReservations } from "@/components/reservations-provider"
 import { useTrucks } from "@/components/trucks-provider"
+import { usePerson } from "@/hooks/use-access"
+import { forgetMember } from "@/hooks/use-member"
+import { canManage, canOpen, homeFor, profiles } from "@/lib/access"
+import { initials } from "@/lib/member"
 
 type NavItem = { href: string; label: string; icon: LucideIcon }
 
@@ -44,6 +49,7 @@ const planning: NavItem[] = [
 ]
 
 const admin: NavItem[] = [
+  { href: "/historique", label: "Historique", icon: History },
   { href: "/administration", label: "Administration", icon: Settings },
 ]
 
@@ -55,6 +61,7 @@ const fleet: NavItem[] = [
 
 function NavList({ items }: { items: NavItem[] }) {
   const pathname = usePathname()
+  const person = usePerson()
   const { setOpenMobile } = useSidebar()
   const { reservations } = useReservations()
   const { trucks } = useTrucks()
@@ -73,14 +80,18 @@ function NavList({ items }: { items: NavItem[] }) {
     },
   }
 
+  if (!person) return null
+  const manager = canManage(person.profile)
+  const allowed = items.filter(({ href }) => canOpen(person.profile, href))
+
   return (
     <SidebarMenu className="gap-1">
-      {items.map(({ href, label, icon: Icon }) => {
+      {allowed.map(({ href, label, icon: Icon }) => {
         const active =
           href === "/"
             ? pathname === "/"
             : pathname === href || pathname.startsWith(`${href}/`)
-        const badge = badges[href]
+        const badge = manager ? badges[href] : undefined
 
         return (
           <SidebarMenuItem key={href}>
@@ -117,14 +128,53 @@ function NavList({ items }: { items: NavItem[] }) {
   )
 }
 
+/** Qui est identifié sur cet appareil, avec la déconnexion. */
+function Account() {
+  const router = useRouter()
+  const person = usePerson()
+  if (!person) return null
+
+  return (
+    <div className="mx-1 flex items-center gap-3 border-t pt-4">
+      <span
+        aria-hidden
+        className="flex size-9 shrink-0 items-center justify-center rounded-full bg-primary text-sm font-bold text-primary-foreground"
+      >
+        {initials(person.name)}
+      </span>
+      <div className="min-w-0 flex-1 text-sm leading-tight">
+        <p className="truncate font-semibold">{person.name}</p>
+        <p className="truncate text-muted-foreground">
+          {profiles[person.profile].label}
+        </p>
+      </div>
+      <button
+        type="button"
+        aria-label="Se déconnecter"
+        title="Se déconnecter"
+        onClick={() => {
+          forgetMember()
+          router.replace("/")
+        }}
+        className="flex size-10 shrink-0 items-center justify-center rounded-lg text-muted-foreground transition-colors outline-none hover:bg-sidebar-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-sidebar-ring"
+      >
+        <LogOut aria-hidden className="size-[1.125rem]" strokeWidth={1.75} />
+      </button>
+    </div>
+  )
+}
+
 export function AdminSidebar() {
   const { setOpenMobile } = useSidebar()
+  const person = usePerson()
+  if (!person) return null
+  const manager = canManage(person.profile)
 
   return (
     <Sidebar>
       <SidebarHeader className="px-4 pt-6 pb-5">
         <Link
-          href="/"
+          href={homeFor(person.profile)}
           onClick={() => setOpenMobile(false)}
           className="w-fit rounded-lg p-1 outline-hidden focus-visible:ring-2 focus-visible:ring-sidebar-ring"
         >
@@ -141,25 +191,20 @@ export function AdminSidebar() {
             <NavList items={planning} />
           </SidebarGroupContent>
         </SidebarGroup>
-        <SidebarGroup>
-          <SidebarGroupLabel className="px-3 font-semibold tracking-wide uppercase">
-            Flotte
-          </SidebarGroupLabel>
-          <SidebarGroupContent>
-            <NavList items={fleet} />
-          </SidebarGroupContent>
-        </SidebarGroup>
+        {manager && (
+          <SidebarGroup>
+            <SidebarGroupLabel className="px-3 font-semibold tracking-wide uppercase">
+              Flotte
+            </SidebarGroupLabel>
+            <SidebarGroupContent>
+              <NavList items={fleet} />
+            </SidebarGroupContent>
+          </SidebarGroup>
+        )}
       </SidebarContent>
-      {/* Maquette : en attendant les comptes, accès direct à l'écran des membres. */}
       <SidebarFooter className="gap-3 px-3 pb-5">
-        <NavList items={admin} />
-        <Link
-          href="/membre"
-          className="mx-1 flex items-center gap-2.5 rounded-lg border bg-background px-3 py-2.5 text-sm font-medium transition-colors outline-none hover:border-primary hover:text-primary focus-visible:ring-2 focus-visible:ring-sidebar-ring"
-        >
-          <Smartphone aria-hidden className="size-4" strokeWidth={1.75} />
-          Voir l’app des membres
-        </Link>
+        {manager && <NavList items={admin} />}
+        <Account />
       </SidebarFooter>
     </Sidebar>
   )

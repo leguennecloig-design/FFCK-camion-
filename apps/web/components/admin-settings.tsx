@@ -9,6 +9,7 @@ import { Input } from "@workspace/ui/components/input"
 import { Tabs, TabsContent } from "@workspace/ui/components/tabs"
 import { cn } from "@workspace/ui/lib/utils"
 
+import { AccessPanel } from "@/components/access-panel"
 import { AppTabsList, AppTabsTrigger } from "@/components/app-tabs"
 import { FormField } from "@/components/form-fields"
 import { useReservations } from "@/components/reservations-provider"
@@ -399,12 +400,16 @@ function Actions() {
 
 export function AdminSettings() {
   return (
-    <Tabs defaultValue="lien" className="mt-6 gap-4">
+    <Tabs defaultValue="acces" className="mt-6 gap-4">
       <AppTabsList>
+        <AppTabsTrigger value="acces">Accès</AppTabsTrigger>
         <AppTabsTrigger value="lien">Lien de réservation</AppTabsTrigger>
         <AppTabsTrigger value="disciplines">Disciplines</AppTabsTrigger>
         <AppTabsTrigger value="motifs">Motifs</AppTabsTrigger>
       </AppTabsList>
+      <TabsContent value="acces">
+        <AccessPanel />
+      </TabsContent>
       <TabsContent value="lien">
         <BookingLink />
       </TabsContent>

@@ -1,3 +1,4 @@
+import type { Access } from "@/lib/access"
 import type { Reservation } from "@/lib/reservations"
 import type { Team } from "@/lib/teams"
 import type { Trailer } from "@/lib/trailers"
@@ -1169,11 +1170,39 @@ export const exampleTrailers: Trailer[] = [
   },
 ]
 
+/** L'admin principal est défini dans lib/access.ts. */
+export const exampleAccess: Access[] = [
+  {
+    id: "a1",
+    name: "Adjoint A",
+    email: "adjoint.a@example.com",
+    profile: "admin",
+  },
+  {
+    id: "a2",
+    name: "Coach A",
+    email: "coach.a@example.com",
+    profile: "réservation directe",
+  },
+  {
+    id: "a3",
+    name: "Coach B",
+    email: "coach.b@example.com",
+    profile: "réservation directe",
+  },
+  {
+    id: "a4",
+    name: "Membre A",
+    email: "membre.a@example.com",
+    profile: "demande",
+  },
+]
+
 export const exampleReservations: Reservation[] = [
   {
     id: "r1",
     requester: "Membre A",
-    email: "membre.a@exemple.fr",
+    email: "membre.a@example.com",
     truckIds: ["1"],
     truckCount: 1,
     trailerIds: [],
@@ -1189,7 +1218,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r2",
     requester: "Membre B",
-    email: "membre.b@exemple.fr",
+    email: "membre.b@example.com",
     truckIds: [],
     truckCount: 2,
     trailerIds: ["t2"],
@@ -1205,7 +1234,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r3",
     requester: "Membre C",
-    email: "membre.c@exemple.fr",
+    email: "membre.c@example.com",
     truckIds: ["2"],
     truckCount: 1,
     trailerIds: ["t1"],
@@ -1221,7 +1250,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r4",
     requester: "Membre D",
-    email: "membre.d@exemple.fr",
+    email: "membre.d@example.com",
     truckIds: ["3"],
     truckCount: 1,
     trailerIds: [],
@@ -1237,7 +1266,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r5",
     requester: "Membre E",
-    email: "membre.e@exemple.fr",
+    email: "membre.e@example.com",
     truckIds: ["3"],
     truckCount: 1,
     trailerIds: ["t2"],
@@ -1253,7 +1282,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r6",
     requester: "Membre A",
-    email: "membre.a@exemple.fr",
+    email: "membre.a@example.com",
     truckIds: ["5"],
     truckCount: 1,
     trailerIds: ["t5"],
@@ -1269,7 +1298,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r7",
     requester: "Membre F",
-    email: "membre.f@exemple.fr",
+    email: "membre.f@example.com",
     truckIds: ["6"],
     truckCount: 1,
     trailerIds: [],
@@ -1285,7 +1314,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r8",
     requester: "Membre C",
-    email: "membre.c@exemple.fr",
+    email: "membre.c@example.com",
     truckIds: ["4"],
     truckCount: 1,
     trailerIds: [],
@@ -1301,7 +1330,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r9",
     requester: "Membre B",
-    email: "membre.b@exemple.fr",
+    email: "membre.b@example.com",
     truckIds: ["1"],
     truckCount: 1,
     trailerIds: [],
@@ -1317,7 +1346,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r10",
     requester: "Membre F",
-    email: "membre.f@exemple.fr",
+    email: "membre.f@example.com",
     truckIds: ["2"],
     truckCount: 1,
     trailerIds: ["t3"],
@@ -1333,7 +1362,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r11",
     requester: "Membre D",
-    email: "membre.d@exemple.fr",
+    email: "membre.d@example.com",
     truckIds: [],
     truckCount: 1,
     trailerIds: [],
@@ -1349,7 +1378,7 @@ export const exampleReservations: Reservation[] = [
   {
     id: "r12",
     requester: "Membre E",
-    email: "membre.e@exemple.fr",
+    email: "membre.e@example.com",
     truckIds: ["6"],
     truckCount: 1,
     trailerIds: [],

@@ -28,7 +28,9 @@ import {
   truckOptions,
   VehiclePicker,
 } from "@/components/vehicle-picker"
+import { usePerson } from "@/hooks/use-access"
 import { useToday } from "@/hooks/use-today"
+import { canManage } from "@/lib/access"
 import { formatList, formatPeriod } from "@/lib/format"
 import { findConflict, getBookings } from "@/lib/reservations"
 import type { Team } from "@/lib/teams"
@@ -80,6 +82,7 @@ function ReservationForm({
   onRestart: () => void
 }) {
   const today = useToday()
+  const person = usePerson()
   const { trucks, trailers } = useTrucks()
   const { reservations, add } = useReservations()
   const { teamNames, teamInfo, actions } = useSettings()
@@ -146,7 +149,7 @@ function ReservationForm({
       status: "acceptée",
       requestedOn: today ?? from,
       refusalReason: null,
-      manual: true,
+      author: person ? { name: person.name, email: person.email } : undefined,
     })
     if (onAdded) {
       onAdded(id)
@@ -340,6 +343,11 @@ function ReservationForm({
                       className="h-10"
                       autoComplete="off"
                       placeholder="Nom et prénom"
+                      defaultValue={
+                        person && !canManage(person.profile)
+                          ? person.name
+                          : undefined
+                      }
                       onChange={() => clear("requester")}
                     />
                   )}
@@ -395,7 +403,7 @@ export function ReservationDialog({
   )
 }
 
-/** Le chef des camions réserve lui-même, sans passer par une demande. */
+/** Réservation acceptée tout de suite, pour les admins et les réservations directes. */
 export function NewReservationDialog({
   defaultTruckId,
   label = "Nouvelle réservation",

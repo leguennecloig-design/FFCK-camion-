@@ -13,7 +13,9 @@ import { useReservations } from "@/components/reservations-provider"
 import { useSettings } from "@/components/settings-provider"
 import { TeamLabel } from "@/components/team-swatch"
 import { useTrucks } from "@/components/trucks-provider"
+import { usePerson } from "@/hooks/use-access"
 import { useToday } from "@/hooks/use-today"
+import { canManage } from "@/lib/access"
 import {
   calendarViews,
   getPeriod,
@@ -634,6 +636,8 @@ function Legend({
 function Planning({ today }: { today: string }) {
   const { trucks, trailers } = useTrucks()
   const { reservations } = useReservations()
+  const person = usePerson()
+  const manager = Boolean(person && canManage(person.profile))
   const [view, setView] = React.useState<CalendarView>("mois")
   // N'importe quel jour de la période affichée.
   const [anchor, setAnchor] = React.useState(today)
@@ -678,6 +682,7 @@ function Planning({ today }: { today: string }) {
   // Une réservation de plusieurs camions : une barre par camion, un seul détail.
   const selection = visible.filter((booking) => booking.group === selectedId)
   const selected = selection[0]
+  const author = reservations.find(({ id }) => id === selected?.group)?.author
   const unassignedCount = selection.filter(({ truckId }) => !truckId).length
   const selectedNames = [
     ...trucks
@@ -894,7 +899,7 @@ function Planning({ today }: { today: string }) {
               key={truck.id}
               title={truck.name}
               subtitle={truck.site}
-              href={`/camions/${truck.id}`}
+              href={manager ? `/camions/${truck.id}` : undefined}
               create={{ resource: "truckId", id: truck.id }}
               {...rowDraft("truckId", truck.id)}
               bookings={visible.filter(
@@ -978,10 +983,13 @@ function Planning({ today }: { today: string }) {
                 <span className="text-muted-foreground">
                   {kindLabels[selected.kind]}
                   {selected.person && `, ${selected.person}`}
+                  {author &&
+                    author.name !== selected.person &&
+                    `, ajoutée par ${author.name}`}
                 </span>
               </p>
             </div>
-            {selected.kind === "en attente" && (
+            {manager && selected.kind === "en attente" && (
               <Button
                 className="h-10 px-4"
                 nativeButton={false}

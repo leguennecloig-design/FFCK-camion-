@@ -10,7 +10,11 @@ export type Member = {
 
 /** La même adresse, quelles que soient les majuscules ou les espaces. */
 export function normalizeEmail(email: string) {
-  return email.trim().toLowerCase()
+  return email.replace(/\s/g, "").toLowerCase()
+}
+
+export function isEmail(email: string) {
+  return /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
 }
 
 /** Heure actuelle au format HH:MM. */

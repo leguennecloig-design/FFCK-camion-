@@ -1,6 +1,6 @@
 import * as React from "react"
 
-function getToday() {
+export function getToday() {
   const now = new Date()
   const month = String(now.getMonth() + 1).padStart(2, "0")
   const day = String(now.getDate()).padStart(2, "0")

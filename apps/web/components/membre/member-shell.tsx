@@ -8,9 +8,12 @@ import * as React from "react"
 import { cn } from "@workspace/ui/lib/utils"
 
 import { AppLogo } from "@/components/app-logo"
+import { GoHome, Identification } from "@/components/identification"
 import { MemberForm } from "@/components/membre/member-form"
 import { PageTransition } from "@/components/page-transition"
-import { MemberContext, useStoredMember } from "@/hooks/use-member"
+import { usePerson } from "@/hooks/use-access"
+import { MemberContext } from "@/hooks/use-member"
+import { canBookDirectly, canOpen, homeFor, isOpenToAll } from "@/lib/access"
 import { initials } from "@/lib/member"
 
 const tabs = [
@@ -19,17 +22,20 @@ const tabs = [
   { href: "/membre/demande", label: "Demander", icon: CalendarPlus },
 ]
 
-/** Le conducteur n'a pas de compte : le scan et la page d'un camion s'ouvrent sans e-mail. */
-const openPaths = ["/membre/scanner", "/membre/camion/"]
-
 /** Cadre de l'espace membre, pensé pour le téléphone : en-tête léger et onglets en bas, à portée de pouce. */
 export function MemberShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname()
-  const member = useStoredMember()
+  const member = usePerson()
   const [editing, setEditing] = React.useState(false)
-  const open = openPaths.some((path) => pathname.startsWith(path))
+  const open = isOpenToAll(pathname)
   /** Venu par le QR code sans être membre : rien d'autre que le camion, pas d'onglets vers l'e-mail. */
   const driverOnly = !member && pathname.startsWith("/membre/camion/")
+  /** Les onglets sont ceux des demandes : inutiles à qui réserve sans validation. */
+  const showTabs = !driverOnly && !(member && canBookDirectly(member.profile))
+
+  if (member === null && !open) return <Identification />
+  if (member && !canOpen(member.profile, pathname))
+    return <GoHome profile={member.profile} />
 
   return (
     <div className="mx-auto flex min-h-dvh max-w-md flex-col bg-background">
@@ -38,7 +44,7 @@ export function MemberShell({ children }: { children: React.ReactNode }) {
           <AppLogo />
         ) : (
           <Link
-            href="/membre"
+            href={member ? homeFor(member.profile) : "/membre"}
             onClick={() => setEditing(false)}
             className="rounded-lg outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -48,7 +54,7 @@ export function MemberShell({ children }: { children: React.ReactNode }) {
         {member && (
           <button
             type="button"
-            aria-label={`${member.name}, modifier mon nom ou mon e-mail`}
+            aria-label={`${member.name}, mon compte`}
             onClick={() => setEditing(true)}
             className="flex size-11 items-center justify-center rounded-full bg-stage text-sm font-bold text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
@@ -58,7 +64,7 @@ export function MemberShell({ children }: { children: React.ReactNode }) {
       </header>
 
       <main className="flex-1 px-4 pt-5 pb-28">
-        {member === undefined ? null : editing || (!member && !open) ? (
+        {member === undefined ? null : editing && member ? (
           <MemberForm member={member} onDone={() => setEditing(false)} />
         ) : (
           <MemberContext value={member}>
@@ -67,7 +73,7 @@ export function MemberShell({ children }: { children: React.ReactNode }) {
         )}
       </main>
 
-      {!driverOnly && (
+      {showTabs && (
         <nav
           aria-label="Navigation"
           className="fixed inset-x-0 bottom-0 z-30 border-t bg-background/95 pb-[env(safe-area-inset-bottom)] backdrop-blur"

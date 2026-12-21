@@ -6,9 +6,15 @@ import type { Member } from "@/lib/member"
 const memberStore = createStore("ffck-camions-membre")
 const driverStore = createStore("ffck-camions-conducteur")
 
-export function saveMember(member: Member) {
-  memberStore.write(JSON.stringify(member))
-  driverStore.write(member.name)
+export function saveMember({ name, email, team }: Member) {
+  memberStore.write(JSON.stringify({ name, email, team }))
+  driverStore.write(name)
+}
+
+/** Déconnexion : l'appareil oublie la personne. */
+export function forgetMember() {
+  memberStore.clear()
+  driverStore.clear()
 }
 
 /** Le conducteur ne donne que son nom, proposé d'office au prochain scan. */
@@ -22,6 +28,10 @@ function parse(raw: string | null | undefined): Member | null | undefined {
   } catch {
     return null
   }
+}
+
+export function readMember() {
+  return parse(memberStore.read())
 }
 
 /** La personne enregistrée sur ce téléphone : null si personne, undefined pendant le rendu serveur. */

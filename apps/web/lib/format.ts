@@ -41,3 +41,11 @@ export function addDays(date: string, days: number) {
 export function daysBetween(today: string, date: string) {
   return Math.round((Date.parse(date) - Date.parse(today)) / DAY)
 }
+
+/** Sans majuscules ni accents, pour la recherche. */
+export function plainText(text: string) {
+  return text
+    .normalize("NFD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+}

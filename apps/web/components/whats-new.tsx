@@ -46,7 +46,7 @@ export function WhatsNew() {
   const [leaving, setLeaving] = React.useState(false)
 
   const requests = reservations
-    .filter((item) => item.status === "en attente" && !item.manual)
+    .filter((item) => item.status === "en attente" && !item.author)
     .map((item) => ({ key: `demande-${item.id}`, item }))
   const issues = trucks.flatMap((truck) =>
     truck.issues
