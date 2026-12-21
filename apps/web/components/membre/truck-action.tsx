@@ -7,7 +7,6 @@ import {
   ChevronRight,
   LocateFixed,
   Truck as TruckIcon,
-  Undo2,
   UserRound,
   Wrench,
 } from "lucide-react"
@@ -46,7 +45,6 @@ import {
   findDowntime,
   tripTitle,
   truckModels,
-  type Trip,
   type Truck,
 } from "@/lib/trucks"
 
@@ -155,47 +153,27 @@ function ReservationCard({ reservation }: { reservation: Reservation }) {
   )
 }
 
-type Mode = "sans réservation" | "avec réservation" | "retour"
+type Mode = "sans réservation" | "avec réservation"
 
-/** Premier écran après le scan, quel que soit l'état du camion. */
+/** Premier écran après le scan, tant que le camion n'est pas parti. */
 function ChooseMode({
-  trip,
   immobilized,
   reservations,
   onChoose,
 }: {
-  /** Trajet en cours : le camion doit d'abord être rendu. */
-  trip: Trip | undefined
   immobilized: boolean
   /** Réservations du camion pas encore parties. */
   reservations: Reservation[]
   onChoose: (mode: Mode) => void
 }) {
   const [first] = reservations
-  const unavailable = Boolean(trip) || immobilized
-  const choices: {
-    mode: Mode
-    icon: typeof TruckIcon
-    title: string
-    detail: string
-    disabled?: boolean
-  }[] = [
-    ...(trip
-      ? [
-          {
-            mode: "retour" as const,
-            icon: Undo2,
-            title: "Rendre le camion",
-            detail: `${trip.driver}, ${tripTitle(trip)}`,
-          },
-        ]
-      : []),
+  const choices = [
     {
       mode: "sans réservation",
       icon: TruckIcon,
       title: "Conduire sans réservation",
       detail: "Petite course, stage…",
-      disabled: unavailable,
+      disabled: immobilized,
     },
     {
       mode: "avec réservation",
@@ -207,9 +185,9 @@ function ChooseMode({
           : first
             ? `${first.action} à ${first.place}, ${formatPeriod(first.from, first.to)}`
             : "Aucune réservation",
-      disabled: unavailable || !first,
+      disabled: immobilized || !first,
     },
-  ]
+  ] as const
 
   return (
     <div className="grid gap-3">
@@ -633,13 +611,10 @@ function TakeForm({
 function ReturnForm({
   truck,
   report,
-  onBack,
   onDone,
 }: {
   truck: Truck
   report: React.ReactNode
-  /** Revenir au premier choix. */
-  onBack: () => void
   onDone: (text: string) => void
 }) {
   const today = useToday()!
@@ -771,17 +746,7 @@ function ReturnForm({
         {report}
       </Step>
 
-      <div className="grid gap-3">
-        <BigButton type="submit">Rendre le camion</BigButton>
-        <Button
-          type="button"
-          variant="ghost"
-          className="h-11 text-[0.9375rem] text-primary"
-          onClick={onBack}
-        >
-          Retour
-        </Button>
-      </div>
+      <BigButton type="submit">Rendre le camion</BigButton>
     </form>
   )
 }
@@ -856,20 +821,19 @@ export function TruckAction({ id }: { id: string }) {
   }
 
   let body: React.ReactNode
-  if (trip && mode === "retour") {
+  if (trip) {
     body = (
       <ReturnForm
         key={trip.id}
         truck={truck}
         report={report}
-        onBack={restart}
         onDone={finish("Camion rendu", false)}
       />
     )
-  } else if (trip || immobilized || !mode) {
+  } else if (immobilized || !mode) {
     body = (
       <div className="grid gap-4">
-        {immobilized && !trip && (
+        {immobilized && (
           <p className="flex items-start gap-3 rounded-xl bg-status-service-soft px-4 py-3 text-[0.9375rem] text-status-service">
             <Wrench aria-hidden className="mt-0.5 size-5 shrink-0" />
             <span>
@@ -885,7 +849,6 @@ export function TruckAction({ id }: { id: string }) {
           </p>
         )}
         <ChooseMode
-          trip={trip}
           immobilized={immobilized}
           reservations={upcoming}
           onChoose={setMode}
